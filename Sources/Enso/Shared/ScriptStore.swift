@@ -1,0 +1,134 @@
+import Foundation
+
+struct ScriptFile: Identifiable, Hashable {
+    let url: URL
+    let modified: Date
+    var fileNumber: UInt64? = nil
+    var id: URL { url }
+    var name: String { url.deletingPathExtension().lastPathComponent }
+}
+
+struct ScriptStore {
+    var moveToTrash: (URL) throws -> Void = { url in
+        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    }
+    var directory = URL.applicationSupportDirectory.appending(path: "Enso/Scripts", directoryHint: .isDirectory)
+
+    enum Failure: LocalizedError {
+        case invalidName, duplicate, changed, unavailable, caseOnly
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidName: "Enter a name without slashes, colons, or a leading dot."
+            case .duplicate: "A script with this name already exists. Choose another name."
+            case .unavailable: "This script is no longer available. Check the refreshed list and try again."
+            case .caseOnly: "This volume could not change only the capitalization. Choose a different name first."
+            case .changed: "The file changed on disk. Save a copy under another name to keep your edits."
+            }
+        }
+    }
+
+    private func prepareDirectory() throws {
+        let manager = FileManager.default
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        let folder = try manager.attributesOfItem(atPath: directory.path)
+        guard folder[.type] as? FileAttributeType == .typeDirectory else { throw Failure.unavailable }
+    }
+
+    func list() throws -> [ScriptFile] {
+        try prepareDirectory()
+        let manager = FileManager.default
+        let urls = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        return try urls.compactMap { url -> ScriptFile? in
+            guard url.pathExtension == "luau" else { return nil }
+            let attributes = try manager.attributesOfItem(atPath: url.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular else { return nil }
+            return ScriptFile(url: url, modified: attributes[.modificationDate] as? Date ?? .distantPast,
+                              fileNumber: (attributes[.systemFileNumber] as? NSNumber)?.uint64Value)
+        }.sorted {
+            if $0.modified == $1.modified { return $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            return $0.modified > $1.modified
+        }
+    }
+
+    func availableName() throws -> String {
+        let names = Set(try list().map { $0.name.lowercased() })
+        var name = "Untitled"
+        var index = 1
+        while names.contains(name.lowercased()) {
+            index += 1
+            name = "Untitled \(index)"
+        }
+        return name
+    }
+
+    func read(_ url: URL) throws -> String {
+        try String(contentsOf: url, encoding: .utf8)
+    }
+
+    func create(_ text: String, named name: String) throws -> URL {
+        let url = try destination(name)
+        try Data(text.utf8).write(to: url, options: .withoutOverwriting)
+        return url
+    }
+
+    func update(_ text: String, at url: URL, original: String) throws {
+        // A Unicode normalization change is still an external edit, even when Swift considers the strings equal.
+        guard try Data(contentsOf: url) == Data(original.utf8) else { throw Failure.changed }
+        try Data(text.utf8).write(to: url, options: .atomic)
+    }
+
+    // Check the fresh directory entry, not cached URL resource values or a path that follows links.
+    func member(_ file: ScriptFile) throws -> ScriptFile {
+        guard let actual = try list().first(where: {
+            $0.url.standardizedFileURL.path.utf8.elementsEqual(file.url.standardizedFileURL.path.utf8)
+        }), file.fileNumber == nil || actual.fileNumber == file.fileNumber else { throw Failure.unavailable }
+        return actual
+    }
+
+    func trash(_ file: ScriptFile) throws {
+        try moveToTrash(member(file).url)
+    }
+
+    func rename(_ url: URL, to name: String) throws -> URL {
+        try rename(ScriptFile(url: url, modified: .distantPast), to: name)
+    }
+
+    func rename(_ file: ScriptFile, to name: String) throws -> URL {
+        let target = try destination(name, excluding: file.url)
+        let url = try member(file).url
+        if target.lastPathComponent != url.lastPathComponent {
+            // The exclusive rename never overwrites a file, even one created after validation.
+            guard renameatx_np(AT_FDCWD, url.path, AT_FDCWD, target.path, UInt32(RENAME_EXCL)) == 0 else {
+                let code = errno
+                if code == EEXIST {
+                    if target.lastPathComponent.caseInsensitiveCompare(url.lastPathComponent) == .orderedSame {
+                        throw Failure.caseOnly
+                    }
+                    throw Failure.duplicate
+                }
+                throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+            }
+        }
+        return target
+    }
+
+    func destination(_ proposed: String, excluding current: URL? = nil) throws -> URL {
+        var name = proposed.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.lowercased().hasSuffix(".luau") {
+            name.removeLast(5)
+            name = name.trimmingCharacters(in: .whitespaces)
+        }
+        guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains(":"),
+            name.rangeOfCharacter(from: .controlCharacters) == nil
+        else { throw Failure.invalidName }
+        try prepareDirectory()
+        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        let filename = name + ".luau"
+        // A directory, symlink, or differently-cased extension is a collision too.
+        guard !names.contains(where: {
+            $0 != current?.lastPathComponent && $0.caseInsensitiveCompare(filename) == .orderedSame
+        }) else { throw Failure.duplicate }
+        return directory.appending(component: filename)
+    }
+}

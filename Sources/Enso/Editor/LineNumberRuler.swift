@@ -1,0 +1,125 @@
+import AppKit
+
+final class LineNumberRuler: NSRulerView {
+    override var isFlipped: Bool { true }
+    private var lineStarts = [0]
+    private var relative = false
+    private var numberFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+
+    func configure(for editor: NSTextView) {
+        clientView = editor
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification,
+            object: editor)
+        updateLines(editor.string as NSString)
+    }
+
+    @objc private func selectionChanged() {
+        if relative { needsDisplay = true }
+    }
+
+    func apply(_ options: EditorOptions) {
+        relative = options.relativeNumbers
+        numberFont = .monospacedDigitSystemFont(ofSize: max(10, options.fontSize - 2), weight: .regular)
+        updateWidth()
+        needsDisplay = true
+    }
+
+    private func updateWidth() {
+        let width = (String(lineStarts.count) as NSString).size(withAttributes: [.font: numberFont]).width
+        let thickness = max(50, ceil(width) + 16)
+        if ruleThickness != thickness { ruleThickness = thickness }
+    }
+
+    func updateLines(_ source: NSString) {
+        lineStarts = Self.starts(in: source)
+        updateWidth()
+        needsDisplay = true
+    }
+
+    // Store UTF-16 offsets so line starts use the same units as TextKit selections and character ranges.
+    nonisolated static func starts(in source: NSString) -> [Int] {
+        var lineStarts = [0]
+        var cursor = 0
+        while cursor < source.length {
+            var end = 0
+            var contentsEnd = 0
+            source.getLineStart(nil, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: cursor, length: 0))
+            if end > contentsEnd { lineStarts.append(end) }
+            cursor = end
+        }
+        return lineStarts
+    }
+
+    // A wrapped continuation has no line number. Find the first logical line
+    // starting in the viewport without laying out every preceding line.
+    nonisolated static func firstLine(in starts: [Int], atOrAfter offset: Int) -> Int {
+        var low = 0
+        var high = starts.count
+        while low < high {
+            let middle = low + (high - low) / 2
+            if starts[middle] < offset {
+                low = middle + 1
+            } else {
+                high = middle
+            }
+        }
+        return low
+    }
+
+    nonisolated static func currentLine(in starts: [Int], offset: Int) -> Int {
+        max(0, firstLine(in: starts, atOrAfter: offset + 1) - 1)
+    }
+
+    nonisolated static func number(at index: Int, relativeTo current: Int?) -> Int {
+        guard let current, current != index else { return index + 1 }
+        return abs(index - current)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let editor = clientView as? NSTextView, let layout = editor.layoutManager,
+            let container = editor.textContainer, let length = editor.textStorage?.length,
+            let clip = scrollView?.contentView
+        else { return }
+
+        // Restrict both the glyph query and the actual drawing to the scroll viewport.
+        let viewport = convert(clip.bounds, from: clip)
+        let gutter = CGRect(x: bounds.minX, y: viewport.minY, width: bounds.width, height: viewport.height)
+        let redraw = gutter.intersection(bounds).intersection(dirtyRect)
+        guard !redraw.isEmpty else { return }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSBezierPath(rect: redraw).addClip()
+
+        let origin = editor.textContainerOrigin
+        var visible = editor.convert(clip.bounds, from: clip).offsetBy(dx: -origin.x, dy: -origin.y)
+        // A horizontal scroll must not hide a logical line's first glyph from the gutter.
+        visible.origin.x = 0
+        visible.size.width = editor.bounds.width
+        let glyphs = layout.glyphRange(forBoundingRect: visible, in: container)
+        let first = glyphs.length > 0 ? layout.characterIndexForGlyph(at: glyphs.location) : length
+        let current = relative ? Self.currentLine(in: lineStarts, offset: editor.selectedRange().location) : nil
+        var attributes: [NSAttributedString.Key: Any] = [
+            .font: numberFont,
+            .foregroundColor: NSColor.secondaryLabelColor,
+        ]
+        for index in Self.firstLine(in: lineStarts, atOrAfter: first)..<lineStarts.count {
+            let start = lineStarts[index]
+            guard start <= length else { break }
+            let rect: NSRect
+            if start == length {
+                rect = layout.extraLineFragmentRect
+            } else {
+                let glyph = layout.glyphIndexForCharacter(at: start)
+                guard glyph < NSMaxRange(glyphs) else { break }
+                rect = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+            }
+            guard rect.maxY > visible.minY && rect.minY < visible.maxY else { continue }
+            let point = convert(CGPoint(x: 0, y: origin.y + rect.minY), from: editor)
+            attributes[.foregroundColor] = index == current ? NSColor.controlAccentColor : NSColor.secondaryLabelColor
+            let label = String(Self.number(at: index, relativeTo: current)) as NSString
+            let x = bounds.width - 8 - label.size(withAttributes: attributes).width
+            label.draw(at: CGPoint(x: x, y: point.y + 1), withAttributes: attributes)
+        }
+    }
+}

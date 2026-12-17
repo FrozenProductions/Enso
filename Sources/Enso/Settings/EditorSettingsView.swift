@@ -1,0 +1,59 @@
+import Luminare
+import SwiftUI
+
+struct EditorSettingsView: View {
+    @ObservedObject private var preferences = EditorPreferences.shared
+    @State private var preview: LuauTextView = {
+        let editor = LuauTextView(frame: .zero)
+        editor.configure()
+        editor.load(
+            "local function greet(name)\n\tlocal text = \"Hello, \" .. name .. \"! Welcome to your script editor.\"\n\treturn text\nend")
+        editor.isEditable = false
+        editor.setSelectedRange(NSRange(location: (editor.string as NSString).range(of: "return").location, length: 0))
+        return editor
+    }()
+
+    var body: some View {
+        LuminareForm {
+            EditorScrollView(editor: preview, options: preferences.options)
+                .frame(height: 148)
+                .background(Color(nsColor: .textBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.1)))
+                .accessibilityLabel("Editor preview")
+            LuminareSection {
+                LuminareSlider(
+                    "Font size", value: $preferences.options.fontSize, in: 10...24,
+                    sliderStep: 1, showSliderTicks: false, format: .number, suffix: Text("pt"))
+                LuminareSlider(
+                    "Line spacing", value: $preferences.options.lineSpacing, in: 0...12,
+                    sliderStep: 1, showSliderTicks: false, format: .number, suffix: Text("pt"))
+                LuminareToggle("Syntax highlighting", isOn: $preferences.options.syntaxHighlighting)
+                LuminareToggle("Wrap long lines", isOn: $preferences.options.wrapLongLines)
+                    .help("Fit long lines to the editor width. Turn off to scroll horizontally.")
+                LuminareToggle("Show line numbers", isOn: $preferences.options.showLineNumbers)
+                LuminareToggle("Relative line numbers", isOn: $preferences.options.relativeNumbers)
+                    .disabled(!preferences.options.showLineNumbers)
+                    .help("Keep the current line number and show the distance to other lines.")
+            }
+            LuminareSection {
+                LuminareSlider(
+                    "Tab width", value: $preferences.options.tabWidth, in: 1...8,
+                    sliderStep: 1, showSliderTicks: false, format: .number)
+                LuminareToggle("Insert spaces instead of tabs", isOn: $preferences.options.insertSpaces)
+                LuminareToggle("Auto-indent new lines", isOn: $preferences.options.autoIndent)
+            } header: {
+                Text("Indentation").fontWeight(.semibold)
+            } footer: {
+                EmptyView()
+            }
+            SettingsResetButton(
+                title: "Reset Editor Settings",
+                message:
+                    "Restore the default appearance and indentation. Your scripts and General settings will stay the same.",
+                action: preferences.reset)
+        }
+        .luminareSliderLayout(.compact)
+        .luminareFormSpacing(12)
+    }
+}
