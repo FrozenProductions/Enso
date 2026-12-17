@@ -70,7 +70,9 @@ To include the window and keyboard focus tests, run `ENSO_WINDOW_TESTS=1 swift t
 
 ## CI and releases
 
-GitHub Actions runs the non-graphical tests for each commit in a branch push. Pushing a new tag of any name tests the tagged commit, then builds and publishes `Enso-macOS-arm64.zip` as a GitHub Release if the tests pass.
+When a branch push changes any `.swift` file, GitHub Actions runs the non-graphical tests for each commit in that push. Other branch pushes skip CI.
+
+Pushing a new tag always tests the tagged commit, even if no Swift files changed. If the tests pass, GitHub Actions builds and publishes `Enso-macOS-arm64.zip` as a GitHub Release.
 
 ## License
 

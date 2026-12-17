@@ -1,13 +1,16 @@
 name: CI and release
 
-on: push
+on:
+  push:
+    paths:
+      - '**/*.swift'
 
 permissions:
   contents: read
 
 jobs:
   commits:
-    if: github.event.deleted == false
+    if: "!github.event.deleted && (github.ref_type == 'branch' || github.event.created)"
     runs-on: ubuntu-latest
     outputs:
       revisions: ${{ steps.select.outputs.revisions }}
