@@ -8,17 +8,15 @@ Enso is a native macOS radial launcher and Luau editor for Roblox. Press **⌘E*
 
 ---
 
-## Build
+## Install
 
-You’ll need macOS 14 or newer and Xcode Command Line Tools with Swift 6.2 or newer.
+The prebuilt app runs on Apple silicon Macs with macOS 14 or newer.
 
-```bash
-git clone https://github.com/FrozenProductions/Enso.git
-cd Enso
-make run
-```
+1. Download [Enso-macOS-arm64.zip](https://github.com/FrozenProductions/Enso/releases/latest/download/Enso-macOS-arm64.zip) from the [latest release](https://github.com/FrozenProductions/Enso/releases/latest).
+2. Unzip the archive and drag `Enso.app` into **Applications**.
+3. Open **Enso** to bring up the wheel.
 
-`make run` builds and opens `Enso.app`. Use `make build` to create the app bundle without launching it.
+The app is ad hoc signed and hasn’t been notarized by Apple. macOS may block it on first launch.
 
 ## Using the wheel
 
@@ -50,6 +48,18 @@ To add existing `.luau` files, choose **Settings → About → Show in Finder** 
 > [!IMPORTANT]
 > **Execute** sends the last saved version of the script. Save your changes first. You can write and manage scripts without an executor.
 
+## Build from source
+
+You’ll need macOS 14 or newer and Xcode Command Line Tools with Swift 6.2 or newer.
+
+```bash
+git clone https://github.com/FrozenProductions/Enso.git
+cd Enso
+make run
+```
+
+`make run` builds and opens `Enso.app`. Use `make build` to create the app bundle without launching it.
+
 ## Tests
 
 ```bash
@@ -61,8 +71,6 @@ To include the window and keyboard focus tests, run `ENSO_WINDOW_TESTS=1 swift t
 ## CI and releases
 
 GitHub Actions runs the non-graphical tests for each commit in a branch push. Pushing a new tag of any name tests the tagged commit, then builds and publishes `Enso-macOS-arm64.zip` as a GitHub Release if the tests pass.
-
-The archive contains an ad hoc signed Apple silicon build of `Enso.app`. It isn't notarized.
 
 ## License
 
