@@ -1,0 +1,60 @@
+name: CI and release
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    outputs:
+      revisions: ${{ steps.select.outputs.revisions }}
+    steps:
+      - id: select
+        name: Select pushed commits or the tagged revision
+        run: |
+          revisions=$(jq -c '
+            if (.ref | startswith("refs/tags/")) then [.after]
+            else ([.commits[]?.id] + [.after] | unique)
+            end
+          ' "$GITHUB_EVENT_PATH")
+          echo "revisions=$revisions" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: commits
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: ${{ fromJSON(needs.commits.outputs.revisions) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - name: Run non-graphical tests
+        env:
+          ENSO_WINDOW_TESTS: '0'
+        run: swift test --force-resolved-versions
+
+  release:
+    if: github.ref_type == 'tag' && github.event.created
+    needs: test
+    runs-on: macos-26
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and package Enso
+        run: |
+          make build SWIFT_FLAGS=--force-resolved-versions
+          codesign --verify --deep --strict Enso.app
+          ditto -c -k --keepParent Enso.app Enso-macOS-arm64.zip
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create --verify-tag --generate-notes -- "$GITHUB_REF_NAME" Enso-macOS-arm64.zip
