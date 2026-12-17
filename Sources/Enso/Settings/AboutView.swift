@@ -5,11 +5,10 @@ struct AboutView: View {
     @State private var failure: String?
 
     private var version: String {
-        let info = Bundle.main.infoDictionary
-        guard let release = info?["CFBundleShortVersionString"] as? String,
-            let build = info?["CFBundleVersion"] as? String
-        else { return "Development build" }
-        return "Version \(release) (\(build))"
+        guard let release = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String else {
+            return "Development build"
+        }
+        return "Version \(release)"
     }
 
     var body: some View {
