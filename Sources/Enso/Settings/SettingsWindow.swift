@@ -2,7 +2,7 @@ import Luminare
 import SwiftUI
 
 @MainActor
-final class SettingsStyledWindow: LuminareStyledWindow {
+final class SettingsStyledWindow: EnsoWindow {
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown, isHeaderDragLocation(event.locationInWindow) {
             performDrag(with: event)
@@ -28,7 +28,7 @@ final class SettingsStyledWindow: LuminareStyledWindow {
 
 @MainActor
 final class SettingsWindow {
-    let window: NSWindow
+    let window: EnsoWindow
 
     init() {
         let window = SettingsStyledWindow(
@@ -65,8 +65,7 @@ final class SettingsWindow {
     }
 
     func present() {
-        if NSApp.isHidden { NSApp.unhide(nil) }
-        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.prepareForPresentation()
         if !window.isOnActiveSpace { window.orderOut(nil) }
         if window.screen == nil { window.center() }
 

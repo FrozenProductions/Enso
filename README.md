@@ -26,7 +26,7 @@ If your copy predates the updater, install the first update-enabled release manu
 
 ## Using the wheel
 
-The wheel opens on launch. Click a section to select it, or use the keyboard. Enso keeps running in the background when you dismiss the wheel.
+The wheel opens on launch. Click a section to select it, or use the keyboard. Enso keeps running in the background when you dismiss the wheel. It appears in the Dock and the **⌘Tab** app switcher while Settings or the editor is open, including when minimized.
 
 | Shortcut | Action |
 | --- | --- |

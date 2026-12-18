@@ -1,7 +1,7 @@
 import Luminare
 import SwiftUI
 
-final class ScriptWindow: LuminareStyledWindow {
+final class ScriptWindow: EnsoWindow {
     var nameButton = CGRect.zero
     weak var workspace: ScriptWorkspace?
 
@@ -180,8 +180,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     }
 
     private func activateEditor() {
-        if NSApp.isHidden { NSApp.unhide(nil) }
-        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.prepareForPresentation()
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         window.makeMain()

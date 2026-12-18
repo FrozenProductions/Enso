@@ -45,6 +45,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if EnsoWindow.hasOpenWindows { return true }
         show()
         return false
     }
