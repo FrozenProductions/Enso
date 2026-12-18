@@ -71,8 +71,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
 
     private func settings() {
         // Transfer focus directly from the wheel before it can return to the underlying app.
-        settingsWindow.present()
-        panel.dismiss()
+        settingsWindow.present(from: panel)
     }
 
     private func select(_ option: WheelOption) {

@@ -27,10 +27,13 @@ final class SettingsStyledWindow: EnsoWindow {
 }
 
 @MainActor
-final class SettingsWindow {
+final class SettingsWindow: NSObject, NSWindowDelegate {
     let window: EnsoWindow
+    private weak var wheel: WheelPanel?
+    private let preferences: Preferences
 
-    init() {
+    init(preferences: Preferences = .shared) {
+        self.preferences = preferences
         let window = SettingsStyledWindow(
             contentRect: NSRect(x: 0, y: 0, width: 712, height: 620),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false
@@ -46,7 +49,7 @@ final class SettingsWindow {
         // Keep Luminare’s native title-bar buttons above the SwiftUI hosting view.
         let container = NSViewController()
         container.view = NSView(frame: NSRect(origin: .zero, size: window.frame.size))
-        let settings = NSHostingController(rootView: SettingsView())
+        let settings = NSHostingController(rootView: SettingsView(preferences: preferences))
         settings.sizingOptions = []
         settings.safeAreaRegions = []
         container.addChild(settings)
@@ -62,9 +65,12 @@ final class SettingsWindow {
         window.layoutIfNeeded()
         window.center()
         self.window = window
+        super.init()
+        window.delegate = self
     }
 
-    func present() {
+    func present(from wheel: WheelPanel? = nil) {
+        self.wheel = wheel
         window.prepareForPresentation()
         if !window.isOnActiveSpace { window.orderOut(nil) }
         if window.screen == nil { window.center() }
@@ -72,5 +78,16 @@ final class SettingsWindow {
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         if !NSApp.isActive { window.orderFrontRegardless() }
+        wheel?.dismiss()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        defer { wheel = nil }
+        guard preferences.returnAfterSettings, let wheel else { return }
+        // Let AppKit finish closing Settings before the wheel takes focus.
+        DispatchQueue.main.async { [weak wheel, weak window] in
+            guard window?.isVisible != true else { return }
+            wheel?.reopenHome()
+        }
     }
 }

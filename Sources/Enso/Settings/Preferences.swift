@@ -7,6 +7,7 @@ final class Preferences: ObservableObject {
 
     private enum Defaults {
         static let wheelStartScreen = WheelStartScreen.home
+        static let returnAfterSettings = true
         static let wheelPosition = WheelPosition.center
         static let size = Double(WheelGeometry.diameter)
         static let glassDimming = 0.65
@@ -17,6 +18,7 @@ final class Preferences: ObservableObject {
         static let duration = 130.0
     }
 
+    @AppStorage var returnAfterSettings: Bool
     @AppStorage var wheelStartScreen: WheelStartScreen
     @AppStorage("wheelPosition") var wheelPosition = Defaults.wheelPosition
     @AppStorage("wheelSize") var size = Defaults.size
@@ -28,11 +30,14 @@ final class Preferences: ObservableObject {
     @AppStorage("animationDuration") var duration = Defaults.duration
 
     init(wheelStartDefaults: UserDefaults? = nil) {
+        _returnAfterSettings = AppStorage(
+            wrappedValue: Defaults.returnAfterSettings, "returnAfterSettings", store: wheelStartDefaults)
         _wheelStartScreen = AppStorage(
             wrappedValue: Defaults.wheelStartScreen, "wheelStartScreen", store: wheelStartDefaults)
     }
 
     func reset() {
+        returnAfterSettings = Defaults.returnAfterSettings
         wheelStartScreen = Defaults.wheelStartScreen
         wheelPosition = Defaults.wheelPosition
         size = Defaults.size

@@ -61,6 +61,11 @@ final class WheelPanel: NSPanel {
         if let contentView { contentView.updateTrackingAreas() }
     }
 
+    func reopenHome() {
+        guard let onSelect, !isOpen, !blocksShortcut else { return }
+        present(startingAt: .home, onSelect: onSelect)
+    }
+
     func restoreScripts() {
         guard let onSelect else { return }
         present(returning: true, onSelect: onSelect)

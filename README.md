@@ -49,6 +49,8 @@ The wheel opens on launch. Click a section to select it, or use the keyboard. En
 
 In **Settings → General**, you can change the shortcut, position the wheel at your cursor, or set **Open wheel to → Script list** to skip the home screen.
 
+Closing Settings returns you to the home wheel by default. To stay in your previous app, turn off **Settings → General → Return to wheel after closing Settings**.
+
 ## Script library
 
 Choose **Scripts → Create Script** to start writing. The editor supports Luau syntax highlighting, automatic indentation, line wrapping, and relative line numbers.

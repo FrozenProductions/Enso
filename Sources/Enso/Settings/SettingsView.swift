@@ -46,7 +46,7 @@ struct SettingsView: View {
     @StateObject private var login = LoginItem()
     @State private var pane = Pane.general
     @Environment(\.luminareTitleBarHeight) private var titleBarHeight
-    @ObservedObject private var preferences = Preferences.shared
+    @ObservedObject var preferences: Preferences
     @ObservedObject private var shortcuts = ShortcutStore.shared
 
     var body: some View {
@@ -110,6 +110,7 @@ struct SettingsView: View {
                         $0 == .home ? "Home" : "Script list"
                     }
                 }
+                LuminareToggle("Return to wheel after closing Settings", isOn: $preferences.returnAfterSettings)
                 LuminareCompose("Wheel position") {
                     CapsuleSelector(selection: $preferences.wheelPosition, options: [.center, .cursor]) {
                         $0 == .center ? "Screen center" : "Cursor"
