@@ -3,6 +3,7 @@ import SwiftUI
 struct EditorOptions: Codable, Equatable {
     var showLineNumbers = true
     var relativeNumbers = false
+    var fontFamily: String?
     var fontSize = 14.0
     var lineSpacing = 4.0
     var syntaxHighlighting = true
@@ -23,7 +24,23 @@ struct EditorOptions: Codable, Equatable {
         set { storedWrapLongLines = newValue ? nil : false }
     }
 
-    var codeFont: NSFont { .monospacedSystemFont(ofSize: fontSize, weight: .regular) }
+    @MainActor private func monospacedFont(family: String) -> NSFont? {
+        guard let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: fontSize),
+              font.isFixedPitch else { return nil }
+        return font
+    }
+
+    @MainActor var availableFontFamilies: [String] {
+        NSFontManager.shared.availableFontFamilies
+            .filter { monospacedFont(family: $0) != nil }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    @MainActor var codeFont: NSFont {
+        fontFamily.flatMap { monospacedFont(family: $0) }
+            ?? .monospacedSystemFont(ofSize: fontSize, weight: .regular)
+    }
+
     var indentation: String { String(repeating: " ", count: Int(tabWidth)) }
 }
 

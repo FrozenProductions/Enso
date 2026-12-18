@@ -27,6 +27,7 @@ import Testing
     let preferences = EditorPreferences(defaults: defaults)
     #expect(preferences.options.closeAfterSaving)
     preferences.options.closeAfterSaving = false
+    preferences.options.fontFamily = "Menlo"
     preferences.options.fontSize = 21
     preferences.options.relativeNumbers = true
     preferences.options.wrapLongLines = false
@@ -35,6 +36,23 @@ import Testing
     restored.reset()
     #expect(EditorPreferences(defaults: defaults).options == EditorOptions())
     #expect(defaults.double(forKey: "glassDimming") == 0.42)
+}
+
+@Test @MainActor func editorFontChangesUpdateExistingTextAndTyping() throws {
+    _ = NSApplication.shared
+    let families = EditorOptions().availableFontFamilies
+    #expect(families.contains("Menlo"))
+    #expect(!families.contains("Helvetica"))
+    let editor = LuauTextView(frame: .zero)
+    editor.configure()
+    editor.load("return 1")
+    editor.apply(EditorOptions(fontFamily: "Menlo"))
+    let storage = try #require(editor.textStorage)
+    #expect((storage.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.familyName == "Menlo")
+    #expect((editor.typingAttributes[.font] as? NSFont)?.familyName == "Menlo")
+    let fallback = EditorOptions(fontSize: 19).codeFont
+    #expect(EditorOptions(fontFamily: "Missing Enso Font", fontSize: 19).codeFont == fallback)
+    #expect(EditorOptions(fontFamily: "Helvetica", fontSize: 19).codeFont == fallback)
 }
 
 @Test @MainActor func editorIndentationOptions() {

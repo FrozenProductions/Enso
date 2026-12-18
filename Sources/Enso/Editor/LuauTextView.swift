@@ -49,8 +49,8 @@ final class LuauTextView: NSTextView {
     func apply(_ newOptions: EditorOptions) {
         let previous = options
         options = newOptions
-        if previous.fontSize != options.fontSize || previous.lineSpacing != options.lineSpacing
-            || previous.tabWidth != options.tabWidth
+        if previous.fontFamily != options.fontFamily || previous.fontSize != options.fontSize
+            || previous.lineSpacing != options.lineSpacing || previous.tabWidth != options.tabWidth
         {
             applyTypography()
         }

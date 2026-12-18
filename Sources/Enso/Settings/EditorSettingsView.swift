@@ -3,6 +3,7 @@ import SwiftUI
 
 struct EditorSettingsView: View {
     @ObservedObject private var preferences = EditorPreferences.shared
+    @State private var fontFamilies: [String?] = [nil]
     @State private var preview: LuauTextView = {
         let editor = LuauTextView(frame: .zero)
         editor.configure()
@@ -13,6 +14,12 @@ struct EditorSettingsView: View {
         return editor
     }()
 
+    private var selectedFont: Binding<String?> {
+        Binding(
+            get: { preferences.options.fontFamily.flatMap { fontFamilies.contains($0) ? $0 : nil } },
+            set: { preferences.options.fontFamily = $0 })
+    }
+
     var body: some View {
         LuminareForm {
             EditorScrollView(editor: preview, options: preferences.options)
@@ -22,6 +29,10 @@ struct EditorSettingsView: View {
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.1)))
                 .accessibilityLabel("Editor preview")
             LuminareSection {
+                LuminarePickerMenu("Font", selection: selectedFont, items: fontFamilies) { family in
+                    Text(family ?? "System Mono")
+                }
+                .onAppear { fontFamilies = [nil] + preferences.options.availableFontFamilies }
                 LuminareSlider(
                     "Font size", value: $preferences.options.fontSize, in: 10...24,
                     sliderStep: 1, showSliderTicks: false, format: .number, suffix: Text("pt"))
