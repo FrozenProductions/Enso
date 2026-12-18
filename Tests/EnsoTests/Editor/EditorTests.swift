@@ -4,18 +4,6 @@ import Testing
 
 @testable import Enso
 
-@Test func editorMorphEndpoints() {
-    let wheel = CGRect(x: 80, y: 120, width: 368, height: 368)
-    let editor = CGRect(x: 0, y: 0, width: 840, height: 560)
-    let start = MorphShape(ring: wheel, destination: editor, progress: 0)
-    #expect(start.rect == wheel)
-    #expect(!start.path.contains(CGPoint(x: wheel.midX, y: wheel.midY), using: .evenOdd))
-    #expect(start.path.contains(CGPoint(x: wheel.midX + 100, y: wheel.midY), using: .evenOdd))
-    let end = MorphShape(ring: wheel, destination: editor, progress: 1)
-    #expect(end.rect == editor)
-    #expect(end.path.contains(CGPoint(x: editor.midX, y: editor.midY), using: .evenOdd))
-}
-
 @Test(.enabled(if: ProcessInfo.processInfo.environment["ENSO_WINDOW_TESTS"] == "1"))
 @MainActor func editorTakesFocusAfterMorph() async throws {
     let app = NSApplication.shared

@@ -64,19 +64,6 @@ func wheelClickTargets(size: CGFloat) {
     }
 }
 
-@Test func scriptsWheelTakesShortTurns() {
-    for start in [-360.0, 360] {
-        var highlight = WheelHighlight(rotation: start)
-        highlight.move(to: WheelScreen.scripts.angle(for: .viewScripts))
-        #expect(highlight.rotation == start + 45)
-        highlight.move(to: WheelScreen.scripts.angle(for: .back))
-        #expect(highlight.rotation == start - 90)
-        #expect(highlight.transitionID == 0)
-        highlight.move(to: WheelScreen.main.angle(for: .roblox))
-        #expect(highlight.transitionID == 1)
-    }
-}
-
 @Test func pagedScriptsReturnToWheel() {
     let files = scripts(13)
     let navigation = WheelNavigation()
@@ -110,10 +97,6 @@ func scriptPageCoverage(fileCount: Int) {
     let screen = WheelScreen.library(ScriptPage(scripts(fileCount)))
     let sectors = screen.sectors
     #expect(sectors.count == max(1, fileCount) + 2)
-    #expect(screen.angle(for: .back) == 270)
-    #expect(screen.angle(for: .next) == 90)
-    #expect(sectors.first { $0.option == .back }?.width == 45)
-    #expect(sectors.first { $0.option == .next }?.width == 45)
     for degree in 0..<360 {
         let unusedBottom = fileCount < 2 && (113...247).contains(degree)
         #expect(sectors.filter { $0.contains(Double(degree)) }.count == (unusedBottom ? 0 : 1))

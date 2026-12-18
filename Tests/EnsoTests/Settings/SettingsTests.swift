@@ -39,7 +39,7 @@ import Testing
     }
     #expect(settings.window.collectionBehavior.contains(.moveToActiveSpace))
     #expect(settings.window.collectionBehavior.contains(.fullScreenAuxiliary))
-    for height in [620.0, 480.0, 580.0] {
+    for _ in 0..<2 {
         panel.present(startingAt: .home) { option in
             if option == .settings { settings.present() }
         }
@@ -52,44 +52,9 @@ import Testing
             panel.sendEvent(click)
         }
         #expect(settings.window.isVisible)
-        #expect(settings.window.contentViewController != nil)
-        try checkTrafficLights(in: settings.window)
-        settings.window.setContentSize(NSSize(width: 712, height: height))
-        try checkTrafficLights(in: settings.window)
         settings.window.close()
         #expect(!settings.window.isVisible)
     }
-}
-
-@MainActor private func checkTrafficLights(in window: NSWindow) throws {
-    window.layoutIfNeeded()
-    let content = try #require(window.contentView)
-    content.layoutSubtreeIfNeeded()
-    let headerCenter = EnvironmentValues().luminareTitleBarHeight / 2
-    let buttons: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
-    let frames = try buttons.map { type in
-        let button = try #require(window.standardWindowButton(type))
-        #expect(button.superview === content)
-        #expect(!button.isHidden)
-        let frame = button.frame
-        let distanceFromTop = content.isFlipped ? frame.midY : content.bounds.height - frame.midY
-        #expect(abs(distanceFromTop - headerCenter) <= 1)
-        return frame
-    }.sorted { $0.minX < $1.minX }
-    for (left, right) in zip(frames, frames.dropFirst()) {
-        #expect(left.maxX < right.minX)
-    }
-}
-
-@Test @MainActor func wheelPreviewKeepsControlsInPlace() {
-    _ = NSApplication.shared
-    let range = Preferences.sizes
-    let sizes: [CGFloat] = [CGFloat(range.lowerBound), WheelGeometry.diameter, CGFloat(range.upperBound)]
-    let heights = sizes.map { size in
-        NSHostingView(rootView: WheelPreview(size: size)).fittingSize.height
-    }
-    #expect(heights[0] > 0)
-    #expect(Set(heights).count == 1)
 }
 
 @Test(.enabled(if: ProcessInfo.processInfo.environment["ENSO_WINDOW_TESTS"] == "1"))

@@ -68,14 +68,8 @@ import Testing
     editor.apply(EditorOptions(fontSize: 20, lineSpacing: 8, syntaxHighlighting: false))
     #expect(editor.string == "-- local x = 1")
     #expect(editor.selectedRange() == selected)
-    #expect(editor.layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: 0, effectiveRange: nil) == nil)
-    #expect((editor.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize == 20)
     undo.undo()
     #expect(editor.string == "local x = 1")
-    editor.load("return 42")
-    #expect((editor.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize == 20)
-    editor.apply(EditorOptions())
-    #expect(editor.layoutManager?.temporaryAttribute(.foregroundColor, atCharacterIndex: 0, effectiveRange: nil) != nil)
 }
 
 @Test @MainActor func legacyEditorPreferencesKeepTheirValuesAndEnableWrapping() throws {

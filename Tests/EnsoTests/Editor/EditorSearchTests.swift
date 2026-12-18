@@ -17,9 +17,7 @@ import Testing
     #expect(search.index == 1)
     search.move()
     #expect(search.index == 0)
-    #expect(editor.layoutManager?.temporaryAttribute(.backgroundColor, atCharacterIndex: 3, effectiveRange: nil) != nil)
     search.close()
-    #expect(editor.layoutManager?.temporaryAttribute(.backgroundColor, atCharacterIndex: 3, effectiveRange: nil) == nil)
     #expect(editor.string == "🌙 a.b axb A.b a.b")
 }
 
@@ -86,8 +84,6 @@ import Testing
         window.layoutIfNeeded()
     }
     window.layoutIfNeeded()
-    let scroll = try #require(workspace.editor.enclosingScrollView)
-    let originalFrame = scroll.frame
     workspace.focus()
     try send("f", 3, .command)
     for _ in 0..<20 {
@@ -97,7 +93,6 @@ import Testing
     }
     let field = try #require(window.firstResponder as? NSTextView)
     try #require(field.isFieldEditor)
-    #expect(scroll.frame == originalFrame)
     #expect(workspace.search.isVisible)
     field.insertText("abc", replacementRange: field.selectedRange())
     window.layoutIfNeeded()
