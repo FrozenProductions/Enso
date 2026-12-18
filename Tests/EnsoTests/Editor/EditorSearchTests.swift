@@ -106,6 +106,14 @@ import Testing
     #expect(workspace.search.index == 1)
     try send("\r", 36, .shift)
     #expect(workspace.search.index == 0)
+    field.insertText("draft", replacementRange: NSRange(location: 0, length: 3))
+    try send("\u{f700}", 126, [.function, .numericPad])
+    #expect(workspace.search.query == "abc")
+    #expect(field.string == "abc")
+    try send("\u{f701}", 125, [.function, .numericPad])
+    #expect(workspace.search.query == "draft")
+    #expect(field.string == "draft")
+    try send("\u{f700}", 126, [.function, .numericPad])
     try send("f", 3, [.command, .option])
     #expect(workspace.search.isReplacing && workspace.search.query == "abc")
     try send("g", 5, .command)
@@ -127,6 +135,36 @@ import Testing
     #expect(!workspace.search.isVisible)
     #expect(window.firstResponder === workspace.editor)
     withExtendedLifetime(controller) {}
+}
+
+@Test @MainActor func findHistoryRecallsDistinctQueriesAndRestoresDraft() {
+    _ = NSApplication.shared
+    let workspace = ScriptWorkspace()
+    let search = workspace.search
+    for query in ["a", "b", "a", ""] {
+        search.show()
+        search.query = query
+        search.close()
+    }
+    search.show()
+    search.query = "draft"
+    search.recall(older: true)
+    #expect(search.query == "a")
+    search.recall(older: true)
+    search.recall(older: true)
+    #expect(search.query == "b")
+    search.recall(older: false)
+    #expect(search.query == "a")
+    search.recall(older: false)
+    #expect(search.query == "draft")
+    search.recall(older: true)
+    search.query = "edited"
+    search.recall(older: false)
+    #expect(search.query == "edited")
+    search.close()
+    search.show()
+    search.recall(older: true)
+    #expect(search.query == "a")
 }
 
 @Test @MainActor func selectAllFollowsFocusedSearchField() throws {

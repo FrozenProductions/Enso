@@ -76,6 +76,8 @@ To add existing `.luau` files, choose **Settings → About → Show in Finder** 
 
 Press **⌘F** to open Find beneath the filename. Select text first to fill in the Find field. By default, Find treats the query as literal text and ignores case. Press **Return** for the next match or **⇧Return** for the previous one. Press **⌘F** again or **Esc** to return to the code.
 
+In the Find field, use **↑** and **↓** to browse earlier searches from this session. Press **↓** past the newest search to restore what you were typing. Quitting Enso clears the history.
+
 - **Aa** turns on case-sensitive matching.
 - **Whole Word** matches complete words. For example, `count` skips `counter` and `item_count`.
 - **Regex** enables regular expressions. Use `$1`, `$2`, and so on in the replacement to reuse captured groups. For example, find `item(\d+)` and replace with `slot_$1` to change `item42` to `slot_42`.

@@ -17,17 +17,19 @@ struct EditorPanel: View {
         let invalidAttempts = workspace.goToLine.isVisible ? workspace.goToLine.invalidAttempts : 0
         let hasError = noMatches || invalidAttempts > 0
         let resize: Animation? = canAnimate ? .spring(duration: 0.3, bounce: 0.18) : nil
-        let swap = AnyTransition.asymmetric(insertion: .opacity, removal: .identity)
         ZStack {
             if isVisible {
                 VStack(spacing: 0) {
                     if isFinding {
                         EditorSearchBar(search: search, canAnimate: canAnimate)
-                            .transition(swap)
                     } else {
                         GoToLineBar(destination: workspace.goToLine)
-                            .transition(swap)
                     }
+                }
+                // Resize the panel without retaining the outgoing controls during the spring.
+                .transaction(value: isFinding) { transaction in
+                    transaction.animation = nil
+                    transaction.disablesAnimations = true
                 }
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()

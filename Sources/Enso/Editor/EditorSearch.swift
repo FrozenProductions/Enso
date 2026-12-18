@@ -29,6 +29,9 @@ final class EditorSearch: NSObject {
     var isPending: Bool { pending != nil }
     var canNavigate: Bool { isPending || !matches.isEmpty }
     private var expression: NSRegularExpression?
+    @ObservationIgnored private var history: [String] = []
+    @ObservationIgnored private var historyIndex: Int?
+    @ObservationIgnored private var draft = ""
     private var results: [NSTextCheckingResult] = [] {
         didSet { matches = results.map(\.range) }
     }
@@ -45,6 +48,9 @@ final class EditorSearch: NSObject {
     }
     var query = "" {
         didSet {
+            // The field editor writes its existing text back when it receives focus.
+            guard !query.utf8.elementsEqual(oldValue.utf8) else { return }
+            if let historyIndex, query != history[historyIndex] { self.historyIndex = nil }
             expression = nil
             scheduleRefresh(reveal: true)
         }
@@ -91,12 +97,12 @@ final class EditorSearch: NSObject {
         isReplacing = replacing
         focusFind()
         guard !isVisible else { return }
-        isVisible = true
-        selectionChanged()
+        hasSelection = editor.selectedRange().length > 0
         if hasSelection {
             let selected = (editor.string as NSString).substring(with: editor.selectedRange())
             query = options.regex ? NSRegularExpression.escapedPattern(for: selected) : selected
         }
+        isVisible = true
         refresh(reveal: true)
     }
 
@@ -110,6 +116,7 @@ final class EditorSearch: NSObject {
 
     func close() {
         guard isVisible else { return }
+        rememberQuery()
         isVisible = false
         options.inSelection = false
         invalidateResults()
@@ -164,7 +171,40 @@ final class EditorSearch: NSObject {
         if reveal, !matches.isEmpty { editor.scrollRangeToVisible(matches[index]) }
     }
 
+    private func rememberQuery() {
+        historyIndex = nil
+        draft = ""
+        guard !query.isEmpty, history.first != query else { return }
+        history.removeAll { $0 == query }
+        history.insert(query, at: 0)
+    }
+
+    func recall(older: Bool) {
+        let field = editor.window?.firstResponder as? NSTextView
+        guard field?.hasMarkedText() != true else { return }
+        let recalled: String
+        if older {
+            if historyIndex == nil { draft = query }
+            let next = historyIndex.map { $0 + 1 } ?? (history.first == query ? 1 : 0)
+            guard history.indices.contains(next) else { return }
+            historyIndex = next
+            recalled = history[next]
+        } else if let historyIndex {
+            let newest = history.first == draft ? 1 : 0
+            self.historyIndex = historyIndex == newest ? nil : historyIndex - 1
+            recalled = self.historyIndex.map { history[$0] } ?? draft
+        } else {
+            return
+        }
+        // A focused AppKit field editor can retain its own text after a binding changes.
+        if let field, field.isFieldEditor {
+            field.insertText(recalled, replacementRange: NSRange(location: 0, length: field.string.utf16.count))
+        }
+        if query != recalled { query = recalled }
+    }
+
     func move(backward: Bool = false) {
+        rememberQuery()
         if isPending { refresh() }
         guard !matches.isEmpty else { return }
         reveal((index + (backward ? -1 : 1) + matches.count) % matches.count)
@@ -178,6 +218,7 @@ final class EditorSearch: NSObject {
     }
 
     func replace(all: Bool = false) {
+        rememberQuery()
         if isPending { refresh() }
         guard let expression, !matches.isEmpty else { return }
         let source = editor.string

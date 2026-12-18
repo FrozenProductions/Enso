@@ -10,15 +10,21 @@ struct EditorSearchBar: View {
             HStack(spacing: EditorPanel.inset) {
                 TextField("Find", text: $search.query)
                     .focused($isFinding)
+                    .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                        guard press.modifiers.intersection([.command, .option, .shift, .control]).isEmpty
+                        else { return .ignored }
+                        search.recall(older: press.key == .upArrow)
+                        return .handled
+                    }
                     .onSubmit { search.move() }
                     .padding(.leading, 10)
-                if let error = search.patternError {
+                if search.isVisible, let error = search.patternError {
                     Text("Invalid regex")
                         .font(.callout)
                         .foregroundStyle(.red)
                         .fixedSize()
                         .help(error)
-                } else if !search.isPending && !search.query.isEmpty {
+                } else if search.isVisible && !search.isPending && !search.query.isEmpty {
                     Text(search.matches.isEmpty ? "No matches" : "\(search.index + 1)/\(search.matches.count)")
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)

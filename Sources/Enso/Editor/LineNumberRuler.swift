@@ -1,6 +1,9 @@
 import AppKit
 
 final class LineNumberRuler: NSRulerView {
+    private static let dotSize: CGFloat = 5
+    private static let dotGap: CGFloat = 5
+    private static let numberInset: CGFloat = 8
     override var isFlipped: Bool { true }
     private var lineStarts: [Int] { (clientView as? LuauTextView)?.lineStarts ?? [0] }
     private(set) var matchLines = Set<Int>()
@@ -33,7 +36,7 @@ final class LineNumberRuler: NSRulerView {
 
     private func updateWidth() {
         let width = (String(lineStarts.count) as NSString).size(withAttributes: [.font: numberFont]).width
-        let thickness = max(50, ceil(width) + 16)
+        let thickness = max(50, ceil(width) + Self.numberInset * 2 + Self.dotGap + Self.dotSize)
         if ruleThickness != thickness { ruleThickness = thickness }
     }
 
@@ -103,6 +106,7 @@ final class LineNumberRuler: NSRulerView {
         let lineStarts = self.lineStarts
         let activeLine = currentMatch.map { Self.currentLine(in: lineStarts, offset: $0) }
         let current = relative ? Self.currentLine(in: lineStarts, offset: editor.selectedRange().location) : nil
+        let digitCenter = layout.defaultBaselineOffset(for: numberFont) - numberFont.capHeight / 2
         var attributes: [NSAttributedString.Key: Any] = [
             .font: numberFont,
             .foregroundColor: NSColor.secondaryLabelColor,
@@ -122,12 +126,16 @@ final class LineNumberRuler: NSRulerView {
             let point = convert(CGPoint(x: 0, y: origin.y + rect.minY), from: editor)
             attributes[.foregroundColor] = index == current ? editor.insertionPointColor : NSColor.secondaryLabelColor
             let label = String(Self.number(at: index, relativeTo: current)) as NSString
-            let x = bounds.width - 8 - label.size(withAttributes: attributes).width
-            label.draw(at: CGPoint(x: x, y: point.y + 1), withAttributes: attributes)
+            let x = bounds.width - Self.numberInset - label.size(withAttributes: attributes).width
+            let labelOrigin = CGPoint(x: x, y: point.y + 1)
+            label.draw(at: labelOrigin, withAttributes: attributes)
             if matchLines.contains(index) {
                 let active = index == activeLine
                 editor.insertionPointColor.withAlphaComponent(active ? 1 : 0.45).setFill()
-                let dot = CGRect(x: 4, y: point.y + (rect.height - 5) / 2, width: 5, height: 5)
+                let dot = CGRect(
+                    x: labelOrigin.x - Self.dotGap - Self.dotSize,
+                    y: labelOrigin.y + digitCenter - Self.dotSize / 2,
+                    width: Self.dotSize, height: Self.dotSize)
                 NSBezierPath(ovalIn: dot).fill()
             }
         }

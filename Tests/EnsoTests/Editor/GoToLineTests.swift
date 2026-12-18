@@ -3,6 +3,42 @@ import Testing
 
 @testable import Enso
 
+@Test @MainActor func switchingToFindKeepsMatchCountDuringFocus() async throws {
+    _ = NSApplication.shared
+    let controller = EditorWindow(wheel: WheelPanel())
+    let workspace = controller.workspace
+    let window = try #require(workspace.window as? ScriptWindow)
+    defer { window.close() }
+    let search = workspace.search
+    workspace.editor.load(String(repeating: "call\n", count: 62))
+    search.query = "all"
+    workspace.goToLine.show()
+    window.layoutIfNeeded()
+    for _ in 0..<30 {
+        if (window.firstResponder as? NSTextView)?.isFieldEditor == true { break }
+        try await Task.sleep(for: .milliseconds(10))
+        window.layoutIfNeeded()
+    }
+    try #require((window.firstResponder as? NSTextView)?.isFieldEditor == true)
+    let find = try #require(NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+        windowNumber: window.windowNumber, context: nil, characters: "f",
+        charactersIgnoringModifiers: "f", isARepeat: false, keyCode: 3))
+    window.sendEvent(find)
+    for _ in 0..<30 {
+        window.layoutIfNeeded()
+        try #require(!search.isPending && search.matches.count == 62)
+        if let field = window.firstResponder as? NSTextView, field.isFieldEditor, field.string == "all" { break }
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    let field = try #require(window.firstResponder as? NSTextView)
+    try #require(field.isFieldEditor && field.string == "all")
+    await Task.yield()
+    #expect(!search.isPending)
+    #expect(search.matches.count == 62)
+    withExtendedLifetime(controller) {}
+}
+
 @Test @MainActor func goToLineUsesLogicalLinesAndCharacterColumns() {
     _ = NSApplication.shared
     let workspace = ScriptWorkspace()
