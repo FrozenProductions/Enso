@@ -39,10 +39,9 @@ struct WheelView: View {
         return false
     }
 
-    private var backdrop: Color {
-        let color: Color = usesClearGlass || colorScheme == .dark ? .black : .white
-        return color.opacity(preferences.glassDimming)
-    }
+    private var backdropColor: Color { colorScheme == .dark ? .black : .white }
+    private var backdrop: Color { backdropColor.opacity(preferences.glassDimming) }
+    private var glassShadow: Color { usesClearGlass ? backdropColor.opacity(0.85) : .clear }
 
     var body: some View {
         let entrance = WheelEntrance(milliseconds: preferences.duration, reduceMotion: reduceMotion)
@@ -57,8 +56,8 @@ struct WheelView: View {
                 .opacity(pose.progress)
                 .scaleEffect(ringDiameter / WheelGeometry.diameter)
             centerLabel
-                .foregroundStyle(usesClearGlass ? Color.white : Color.primary)
-                .shadow(color: usesClearGlass ? .black.opacity(0.85) : .clear, radius: 1.5, y: 1)
+                .foregroundStyle(.primary)
+                .shadow(color: glassShadow, radius: 1.5, y: 1)
                 .opacity(pose.progress)
                 .background {
                     GeometryReader { proxy in
@@ -136,7 +135,7 @@ struct WheelView: View {
                 let sector = WheelSector(innerRadius: innerRadius, degrees: slice.width)
                 sector.fill(
                     LinearGradient(
-                        colors: [.blue.opacity(0.52), .blue.opacity(0.24)],
+                        colors: [preferences.accent.color.opacity(0.52), preferences.accent.color.opacity(0.24)],
                         startPoint: .top, endPoint: .center)
                 )
                 .overlay(sector.stroke(.white.opacity(0.55), lineWidth: 1))
@@ -178,9 +177,9 @@ struct WheelView: View {
                         .overlay { focusRing(option) }
                         .opacity(screen.isEnabled(option) && !isDragged ? 1 : 0.3)
                         .font(.system(size: 32, weight: .regular))
-                        .foregroundStyle(usesClearGlass || isHovered ? Color.white : Color.primary)
+                        .foregroundStyle(.primary)
                         .compositingGroup()
-                        .shadow(color: usesClearGlass ? .black.opacity(0.85) : .clear, radius: 1.5, y: 1)
+                        .shadow(color: glassShadow, radius: 1.5, y: 1)
                         .scaleEffect(isHovered && preferences.zoom && !reduceMotion ? 1.08 : 1)
                         .rotationEffect(.radians(-rotation.radians))
                         .position(WheelGeometry.iconCenter(angle: slice.center))
@@ -212,7 +211,7 @@ struct WheelView: View {
     @ViewBuilder private func focusRing(_ option: WheelOption) -> some View {
         if navigation.visibleFocus == option {
             RoundedRectangle(cornerRadius: 5)
-                .stroke(Color.accentColor, lineWidth: 2)
+                .stroke(preferences.accent.color, lineWidth: 2)
                 .padding(-2)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)

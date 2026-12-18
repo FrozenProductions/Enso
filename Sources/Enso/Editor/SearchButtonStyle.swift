@@ -1,3 +1,4 @@
+import Luminare
 import SwiftUI
 
 struct SearchButtonStyle: ButtonStyle {
@@ -11,6 +12,7 @@ struct SearchButtonStyle: ButtonStyle {
         let configuration: Configuration
         let icon: Bool
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.luminareTintColor) private var accent
         @State private var isHovered = false
 
         var body: some View {
@@ -20,8 +22,8 @@ struct SearchButtonStyle: ButtonStyle {
             configuration.label
                 .frame(width: icon ? 30 : nil, height: 30)
                 .frame(maxWidth: icon ? nil : .infinity)
-                .foregroundStyle(active || pressed ? Color.accentColor : Color.primary)
-                .background(Color.accentColor.opacity(pressed ? 0.30 : active ? 0.16 : 0), in: shape)
+                .foregroundStyle(active || pressed ? accent : Color.primary)
+                .background(accent.opacity(pressed ? 0.30 : active ? 0.16 : 0), in: shape)
                 .opacity(isEnabled ? 1 : 0.4)
                 .contentShape(shape)
                 .onContinuousHover { phase in

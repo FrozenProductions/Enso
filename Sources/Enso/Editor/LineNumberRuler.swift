@@ -116,7 +116,7 @@ final class LineNumberRuler: NSRulerView {
             }
             guard rect.maxY > visible.minY && rect.minY < visible.maxY else { continue }
             let point = convert(CGPoint(x: 0, y: origin.y + rect.minY), from: editor)
-            attributes[.foregroundColor] = index == current ? NSColor.controlAccentColor : NSColor.secondaryLabelColor
+            attributes[.foregroundColor] = index == current ? editor.insertionPointColor : NSColor.secondaryLabelColor
             let label = String(Self.number(at: index, relativeTo: current)) as NSString
             let x = bounds.width - 8 - label.size(withAttributes: attributes).width
             label.draw(at: CGPoint(x: x, y: point.y + 1), withAttributes: attributes)

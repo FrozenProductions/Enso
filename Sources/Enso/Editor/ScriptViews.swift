@@ -125,7 +125,6 @@ private struct ScriptNamePopover: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .buttonStyle(.borderedProminent)
-                .tint(.blue)
                 .frame(width: actionWidth)
                 .disabled(emptyName)
             }

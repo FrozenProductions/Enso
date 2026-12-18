@@ -233,6 +233,7 @@ private struct EditorCard: View {
     static let inset: CGFloat = 10
     static let headerHeight: CGFloat = 32
     let workspace: ScriptWorkspace
+    @ObservedObject private var general = Preferences.shared
     @ObservedObject private var preferences = EditorPreferences.shared
     @State private var notchFrame = CGRect.zero
 
@@ -261,8 +262,7 @@ private struct EditorCard: View {
                     EditorPanel(workspace: workspace, notchWidth: notchFrame.width)
                 }
         }
-        .luminareTint(overridingWith: .blue)
-        .tint(.blue)
+        .luminareTint(overridingWith: general.accent.color)
         .clipShape(cardShape)
         .background {
             shape.fill(Color(nsColor: .textBackgroundColor))
@@ -276,6 +276,7 @@ private struct EditorCard: View {
 struct EditorScrollView: NSViewRepresentable {
     let editor: LuauTextView
     let options: EditorOptions
+    @Environment(\.luminareTintColor) private var accent
 
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSScrollView()
@@ -298,6 +299,7 @@ struct EditorScrollView: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
+        editor.insertionPointColor = NSColor(accent)
         editor.apply(options)
         if scroll.rulersVisible != options.showLineNumbers { scroll.rulersVisible = options.showLineNumbers }
         (scroll.verticalRulerView as? LineNumberRuler)?.apply(options)

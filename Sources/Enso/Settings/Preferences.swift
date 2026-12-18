@@ -1,11 +1,25 @@
 import SwiftUI
 
+enum AppTheme: String, CaseIterable {
+    case auto, light, dark
+
+    var appearance: NSAppearance? {
+        switch self {
+        case .auto: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
 @MainActor
 final class Preferences: ObservableObject {
     static let shared = Preferences()
     static let sizes = 280.0...480.0
 
     private enum Defaults {
+        static let theme = AppTheme.auto
+        static let accent = AppAccent.system
         static let startHidden = false
         static let wheelStartScreen = WheelStartScreen.home
         static let returnAfterSettings = true
@@ -19,6 +33,10 @@ final class Preferences: ObservableObject {
         static let duration = 130.0
     }
 
+    @AppStorage var accent: AppAccent
+    @AppStorage var theme: AppTheme {
+        didSet { NSApplication.shared.appearance = theme.appearance }
+    }
     @AppStorage var startHidden: Bool
     @AppStorage var returnAfterSettings: Bool
     @AppStorage var wheelStartScreen: WheelStartScreen
@@ -32,6 +50,8 @@ final class Preferences: ObservableObject {
     @AppStorage("animationDuration") var duration = Defaults.duration
 
     init(wheelStartDefaults: UserDefaults? = nil) {
+        _accent = AppStorage(wrappedValue: Defaults.accent, "appAccent", store: wheelStartDefaults)
+        _theme = AppStorage(wrappedValue: Defaults.theme, "appTheme", store: wheelStartDefaults)
         _startHidden = AppStorage(wrappedValue: Defaults.startHidden, "startHidden", store: wheelStartDefaults)
         _returnAfterSettings = AppStorage(
             wrappedValue: Defaults.returnAfterSettings, "returnAfterSettings", store: wheelStartDefaults)
@@ -40,6 +60,8 @@ final class Preferences: ObservableObject {
     }
 
     func reset() {
+        theme = Defaults.theme
+        accent = Defaults.accent
         startHidden = Defaults.startHidden
         returnAfterSettings = Defaults.returnAfterSettings
         wheelStartScreen = Defaults.wheelStartScreen

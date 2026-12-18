@@ -5,6 +5,42 @@ import Testing
 
 @testable import Enso
 
+@Test @MainActor func accentDefaultsToMacOSAndPersistsIndependentlyOfTheme() throws {
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let preferences = Preferences(wheelStartDefaults: defaults)
+    #expect(preferences.accent == .system)
+    #expect(preferences.accent.color == Color(nsColor: .controlAccentColor))
+    preferences.accent = .purple
+    let restored = Preferences(wheelStartDefaults: defaults)
+    #expect(restored.accent == .purple)
+    #expect(restored.theme == .auto)
+    restored.accent = .system
+    #expect(Preferences(wheelStartDefaults: defaults).accent == .system)
+}
+
+@Test @MainActor func appThemeFollowsSystemByDefaultAndPersistsOverrides() throws {
+    let app = NSApplication.shared
+    let original = app.appearance
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer {
+        app.appearance = original
+        defaults.removePersistentDomain(forName: name)
+    }
+    let preferences = Preferences(wheelStartDefaults: defaults)
+    #expect(preferences.theme == .auto)
+    preferences.theme = .dark
+    #expect(app.appearance?.name == .darkAqua)
+    #expect(Preferences(wheelStartDefaults: defaults).theme == .dark)
+    preferences.theme = .light
+    #expect(app.appearance?.name == .aqua)
+    preferences.theme = .auto
+    #expect(app.appearance == nil)
+    #expect(Preferences(wheelStartDefaults: defaults).theme == .auto)
+}
+
 @Test @MainActor func settingsHeaderDragLeavesWindowControlsAndBodyClickable() throws {
     _ = NSApplication.shared
     let settings = SettingsWindow()

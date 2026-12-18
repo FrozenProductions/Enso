@@ -71,7 +71,7 @@ struct SettingsView: View {
             }
         }
         .ignoresSafeArea()
-        .luminareTint(overridingWith: .blue)
+        .luminareTint(overridingWith: preferences.accent.color)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             shortcuts.stopRecording()
         }
@@ -103,6 +103,16 @@ struct SettingsView: View {
         LuminareForm {
             WheelPreview(size: preferences.size)
             LuminareSection {
+                LuminareCompose("Theme") {
+                    CapsuleSelector(selection: $preferences.theme, options: AppTheme.allCases) {
+                        $0.rawValue.capitalized
+                    }
+                }
+                .help("Auto follows the macOS appearance.")
+                LuminareCompose("Accent color") {
+                    AccentPicker(selection: $preferences.accent)
+                        .padding(.bottom, 14)
+                }
                 LoginItemRow(login: login)
                 LuminareToggle("Start hidden", isOn: $preferences.startHidden)
                     .help("Start Enso without showing the wheel. Press \(shortcuts.current.label) to open it.")
@@ -146,7 +156,7 @@ struct SettingsView: View {
             SettingsResetButton(
                 title: "Reset General Settings",
                 message:
-                    "Restore wheel and glass defaults, set the shortcut to ⌘E and turn off Launch at login. Editor settings will stay the same."
+                    "Restore the system theme and accent color, reset wheel and glass settings, set the shortcut to ⌘E and turn off Launch at login. Editor settings will stay the same."
             ) {
                 preferences.reset()
                 shortcuts.apply(.standard)
