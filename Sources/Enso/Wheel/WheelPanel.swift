@@ -10,6 +10,7 @@ final class WheelPanel: NSPanel {
 
     var isOpen: Bool { isVisible && !isDismissing }
     private var isDismissing = false
+    private var isReturningFromSettings = false
     private var motion: WheelEntrance {
         WheelEntrance(
             milliseconds: Preferences.shared.duration,
@@ -61,9 +62,32 @@ final class WheelPanel: NSPanel {
         if let contentView { contentView.updateTrackingAreas() }
     }
 
-    func reopenHome() {
-        guard let onSelect, !isOpen, !blocksShortcut else { return }
-        present(startingAt: .home, onSelect: onSelect)
+    func returnAfterClosing(_ settings: NSWindow) {
+        // Keep the wheel steady while AppKit transfers focus away from Settings.
+        isReturningFromSettings = true
+        DispatchQueue.main.async { [weak self, weak settings] in
+            guard let self else { return }
+            self.isReturningFromSettings = false
+            guard settings?.isVisible != true else { return }
+            self.returnFromSettings()
+        }
+    }
+
+    private func returnFromSettings() {
+        guard let onSelect, !blocksShortcut else { return }
+        guard isVisible else {
+            present(startingAt: .home, animateEntrance: false, onSelect: onSelect)
+            return
+        }
+        // Losing focus to Settings may have started a collapse. Keep the existing page and position.
+        if isDismissing || entranceLink != nil {
+            entranceLink?.invalidate()
+            entranceLink = nil
+            isDismissing = false
+            ignoresMouseEvents = false
+            withTransaction(Transaction(animation: nil)) { navigation.isPresented = true }
+        }
+        makeKeyAndOrderFront(nil)
     }
 
     func restoreScripts() {
@@ -72,7 +96,8 @@ final class WheelPanel: NSPanel {
     }
 
     func present(
-        returning: Bool = false, startingAt start: WheelStartScreen? = nil, onSelect: @escaping (WheelOption) -> Void
+        returning: Bool = false, startingAt start: WheelStartScreen? = nil,
+        animateEntrance: Bool = true, onSelect: @escaping (WheelOption) -> Void
     ) {
         let pointer = NSEvent.mouseLocation
         guard
@@ -88,7 +113,7 @@ final class WheelPanel: NSPanel {
         endDrag(commit: false)
         let previous = navigation
         navigation = WheelNavigation(startingAt: returning ? .home : (start ?? Preferences.shared.wheelStartScreen))
-        let animate = !returning && motion.duration > 0
+        let animate = animateEntrance && !returning && motion.duration > 0
         navigation.isPresented = !animate
         alphaValue = 1
         if returning {
@@ -262,7 +287,7 @@ final class WheelPanel: NSPanel {
 
     override func resignKey() {
         super.resignKey()
-        if !isPinned { dismiss() }
+        if !isPinned && !isReturningFromSettings { dismiss() }
     }
 
     override func cancelOperation(_ sender: Any?) {

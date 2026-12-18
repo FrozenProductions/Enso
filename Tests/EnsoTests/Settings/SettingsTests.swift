@@ -65,6 +65,71 @@ import Testing
 
 // Run with ENSO_WINDOW_TESTS=1 swift test in a graphical macOS session.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["ENSO_WINDOW_TESTS"] == "1"))
+@MainActor func closingSettingsReturnsToWheelWithoutReplacingAnOpenPanel() async throws {
+    _ = NSApplication.shared
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    let preferences = Preferences(wheelStartDefaults: defaults)
+    let settings = SettingsWindow(preferences: preferences)
+    let panel = WheelPanel()
+    defer {
+        panel.orderOut(nil)
+        settings.window.close()
+        defaults.removePersistentDomain(forName: name)
+    }
+    func closeSettings(checkFocusTransfer: Bool = false) async {
+        settings.window.close()
+        if checkFocusTransfer {
+            panel.resignKey()
+            #expect(panel.isOpen)
+            #expect(!panel.ignoresMouseEvents)
+        }
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+    }
+
+    panel.present(startingAt: .home) { _ in }
+    settings.present(from: panel)
+    panel.orderOut(nil)
+    await closeSettings()
+    #expect(panel.isOpen)
+
+    settings.present(from: panel)
+    panel.present(startingAt: .home) { _ in }
+    let content = try #require(panel.contentView)
+    await closeSettings(checkFocusTransfer: true)
+    #expect(panel.isOpen)
+    #expect(panel.contentView === content)
+    #expect(!panel.ignoresMouseEvents)
+
+    settings.present(from: panel)
+    panel.present(startingAt: .home) { _ in }
+    // Let the entrance finish, then simulate losing focus to the Settings close button.
+    try await Task.sleep(for: .milliseconds(600))
+    let beforeDismissal = panel.contentView
+    panel.dismiss()
+    let wasCollapsing = panel.isVisible
+    await closeSettings()
+    try await Task.sleep(for: .milliseconds(600))
+    #expect(panel.isOpen)
+    #expect(!panel.ignoresMouseEvents)
+    if wasCollapsing { #expect(panel.contentView === beforeDismissal) }
+
+    settings.present(from: panel)
+    panel.present(startingAt: .home) { _ in }
+    panel.orderOut(nil)
+    await closeSettings()
+    #expect(panel.isOpen)
+
+    preferences.returnAfterSettings = false
+    settings.present(from: panel)
+    panel.orderOut(nil)
+    await closeSettings()
+    #expect(!panel.isOpen)
+}
+
+@Test(.enabled(if: ProcessInfo.processInfo.environment["ENSO_WINDOW_TESTS"] == "1"))
 @MainActor func reopenSettings() throws {
     _ = NSApplication.shared
     let settings = SettingsWindow()

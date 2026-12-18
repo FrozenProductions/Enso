@@ -84,10 +84,6 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         defer { wheel = nil }
         guard preferences.returnAfterSettings, let wheel else { return }
-        // Let AppKit finish closing Settings before the wheel takes focus.
-        DispatchQueue.main.async { [weak wheel, weak window] in
-            guard window?.isVisible != true else { return }
-            wheel?.reopenHome()
-        }
+        wheel.returnAfterClosing(window)
     }
 }
