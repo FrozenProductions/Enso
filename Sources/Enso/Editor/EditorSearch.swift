@@ -1,14 +1,43 @@
 import AppKit
 import Observation
 
+struct EditorSearchOptions: Equatable {
+    var matchCase = false
+    var wholeWord = false
+    var regex = false
+    var inSelection = false
+
+    func expression(for query: String) throws -> NSRegularExpression {
+        let pattern = regex ? query : NSRegularExpression.escapedPattern(for: query)
+        let bounded = wholeWord ? #"(?<!\w)(?:\#(pattern))(?!\w)"# : pattern
+        return try NSRegularExpression(pattern: bounded, options: matchCase ? [] : .caseInsensitive)
+    }
+}
+
 @MainActor
 @Observable
-final class EditorSearch {
+final class EditorSearch: NSObject {
     private let editor: LuauTextView
     private(set) var isVisible = false
     private(set) var focusRequest = 0
     private(set) var matches: [NSRange] = []
     private(set) var index = 0
+    private(set) var patternError: String?
+    private(set) var hasSelection = false
+    private var scope: NSRange?
+    private var expression: NSRegularExpression?
+    private var results: [NSTextCheckingResult] = [] {
+        didSet { matches = results.map(\.range) }
+    }
+
+    var options = EditorSearchOptions() {
+        didSet {
+            if options.inSelection != oldValue.inSelection {
+                scope = options.inSelection ? editor.selectedRange() : nil
+            }
+            refresh(reveal: true)
+        }
+    }
     var query = "" {
         didSet { refresh(reveal: true) }
     }
@@ -17,6 +46,36 @@ final class EditorSearch {
 
     init(editor: LuauTextView) {
         self.editor = editor
+        super.init()
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification,
+            object: editor)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(trackEdit), name: NSTextStorage.didProcessEditingNotification,
+            object: editor.textStorage)
+    }
+
+    @objc private func selectionChanged() {
+        guard isVisible else { return }
+        hasSelection = editor.selectedRange().length > 0
+    }
+
+    // Keep the original search scope through replacements, manual edits and undo.
+    @objc private func trackEdit() {
+        guard let scope, let storage = editor.textStorage, storage.editedMask.contains(.editedCharacters) else { return }
+        let edit = storage.editedRange
+        let delta = storage.changeInLength
+        let oldEnd = NSMaxRange(edit) - delta
+        if oldEnd <= scope.location && edit.location < scope.location {
+            self.scope = NSRange(location: scope.location + delta, length: scope.length)
+            return
+        }
+        // Include insertions at the end (such as undoing a deletion), but not edits to the next word.
+        let scopeEnd = NSMaxRange(scope)
+        guard edit.location < scopeEnd || (edit.location == scopeEnd && oldEnd == scopeEnd) else { return }
+        let start = min(scope.location, edit.location)
+        let end = max(NSMaxRange(edit), scopeEnd + delta)
+        self.scope = NSRange(location: start, length: end - start)
     }
 
     func show(replacing: Bool = false) {
@@ -24,9 +83,10 @@ final class EditorSearch {
         focusFind()
         guard !isVisible else { return }
         isVisible = true
-        let selection = editor.selectedRange()
-        if selection.length > 0 {
-            query = (editor.string as NSString).substring(with: selection)
+        selectionChanged()
+        if hasSelection {
+            let selected = (editor.string as NSString).substring(with: editor.selectedRange())
+            query = options.regex ? NSRegularExpression.escapedPattern(for: selected) : selected
         } else {
             refresh(reveal: true)
         }
@@ -43,31 +103,36 @@ final class EditorSearch {
     func close() {
         guard isVisible else { return }
         isVisible = false
+        options.inSelection = false
         clearHighlights()
-        matches = []
+        results = []
         editor.window?.makeFirstResponder(editor)
     }
 
     func refresh(reveal: Bool = false) {
         guard isVisible else { return }
         clearHighlights()
-        let source = editor.string as NSString
-        var results: [NSRange] = []
-        var start = 0
-        while !query.isEmpty && start < source.length {
-            let range = source.range(of: query, options: .literal,
-                                     range: NSRange(location: start, length: source.length - start))
-            guard range.location != NSNotFound else { break }
-            results.append(range)
-            start = NSMaxRange(range)
+        patternError = nil
+        results = []
+        index = 0
+        guard !query.isEmpty else { return }
+        let source = editor.string
+        let range = scope ?? NSRange(location: 0, length: source.utf16.count)
+        guard range.length > 0 || scope == nil else { return }
+        do {
+            let pattern = try options.expression(for: query)
+            expression = pattern
+            results = pattern.matches(in: source, options: .withTransparentBounds, range: range)
+        } catch {
+            patternError = error.localizedDescription
+            return
         }
-        matches = results
         let caret = editor.selectedRange().location
-        index = results.firstIndex { $0.location >= caret } ?? 0
-        for (position, range) in results.enumerated() {
-            highlight(range, current: position == index)
+        index = matches.firstIndex { $0.location >= caret } ?? 0
+        for (position, match) in matches.enumerated() {
+            highlight(match, current: position == index)
         }
-        if reveal, !results.isEmpty { editor.scrollRangeToVisible(results[index]) }
+        if reveal, !matches.isEmpty { editor.scrollRangeToVisible(matches[index]) }
     }
 
     func move(backward: Bool = false) {
@@ -83,9 +148,21 @@ final class EditorSearch {
     }
 
     func replace(all: Bool = false) {
-        guard !matches.isEmpty else { return }
-        let range = all ? NSRange(location: 0, length: editor.string.utf16.count) : matches[index]
-        let text = all ? editor.string.replacingOccurrences(of: query, with: replacement, options: .literal) : replacement
+        guard let expression, !matches.isEmpty else { return }
+        let source = editor.string
+        let original = source as NSString
+        let targets = all ? results[...] : results[index...index]
+        let start = matches[targets.startIndex].location
+        var cursor = start
+        var text = ""
+        for result in targets {
+            text += original.substring(with: NSRange(location: cursor, length: result.range.location - cursor))
+            text += options.regex
+                ? expression.replacementString(for: result, in: source, offset: 0, template: replacement)
+                : replacement
+            cursor = NSMaxRange(result.range)
+        }
+        let range = NSRange(location: start, length: cursor - start)
         editor.breakUndoCoalescing()
         editor.insertText(text, replacementRange: range)
         editor.breakUndoCoalescing()
@@ -93,10 +170,11 @@ final class EditorSearch {
         guard !matches.isEmpty else { return }
         // AppKit can notify observers before it moves the insertion point.
         let end = range.location + text.utf16.count
-        reveal(matches.firstIndex { $0.location >= end } ?? 0)
+        reveal(matches.firstIndex { range.length == 0 ? $0.location > end : $0.location >= end } ?? 0)
     }
 
     private func highlight(_ range: NSRange, current: Bool) {
+        guard range.length > 0 else { return }
         let color = current ? NSColor.systemOrange : NSColor.systemYellow
         editor.layoutManager?.addTemporaryAttribute(
             .backgroundColor, value: color.withAlphaComponent(current ? 0.65 : 0.28), forCharacterRange: range)

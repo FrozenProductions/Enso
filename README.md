@@ -74,7 +74,12 @@ To add existing `.luau` files, choose **Settings → About → Show in Finder** 
 
 ### Find and replace
 
-Press **⌘F** to open Find beneath the filename. Select text first to search for it. Matches are case-sensitive. In the Find field, press **Return** for the next match or **⇧Return** for the previous one. Press **⌘F** again or **Esc** to return to the code.
+Press **⌘F** to open Find beneath the filename. Select text first to fill in the Find field. By default, Find treats the query as literal text and ignores case. Press **Return** for the next match or **⇧Return** for the previous one. Press **⌘F** again or **Esc** to return to the code.
+
+- **Aa** turns on case-sensitive matching.
+- **Whole Word** matches complete words. For example, `count` skips `counter` and `item_count`.
+- **Regex** enables regular expressions. Use `$1`, `$2`, and so on in the replacement to reuse captured groups. For example, find `item(\d+)` and replace with `slot_$1` to change `item42` to `slot_42`.
+- **In Selection** limits Find and Replace to the selected code. Select the code, turn on **In Selection**, then enter your query. Closing Find clears this limit.
 
 Click the chevron or press **⌥⌘F** to show or hide the replacement field. Choose **Replace** to change the current match or **All** to change every match. Leave the replacement empty to delete matches.
 

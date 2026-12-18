@@ -12,6 +12,9 @@ import Testing
     editor.setSelectedRange(NSRange(location: 3, length: 3))
     search.show()
     #expect(search.query == "a.b")
+    #expect(search.options == EditorSearchOptions())
+    #expect(search.matches == [3, 11, 15].map { NSRange(location: $0, length: 3) })
+    search.options.matchCase = true
     #expect(search.matches == [NSRange(location: 3, length: 3), NSRange(location: 15, length: 3)])
     search.move(backward: true)
     #expect(search.index == 1)
@@ -158,4 +161,128 @@ import Testing
     #expect(window.performKeyEquivalent(with: event))
     #expect(workspace.editor.selectedRange() == NSRange(location: 0, length: 7))
     withExtendedLifetime(controller) {}
+}
+
+@Test @MainActor func wholeWordUsesIdentifierBoundariesAndLiteralReplacement() {
+    _ = NSApplication.shared
+    let workspace = ScriptWorkspace()
+    let search = workspace.search
+    workspace.editor.load("Cat cat_2 scat cat2 écat cat.")
+    search.show()
+    search.query = "cat"
+    search.options.wholeWord = true
+    #expect(search.matches.count == 2)
+    search.replacement = "$1"
+    search.replace(all: true)
+    #expect(workspace.editor.string == "$1 cat_2 scat cat2 écat $1.")
+}
+
+@Test @MainActor func regexCapturesUseTheOriginalMatchForSingleAndAll() {
+    _ = NSApplication.shared
+    let workspace = ScriptWorkspace()
+    let search = workspace.search
+    workspace.editor.load("🌙 item12 ITEM34 item56 item78x")
+    search.show()
+    search.options = EditorSearchOptions(wholeWord: true, regex: true)
+    search.query = #"item(\d+)"#
+    #expect(search.matches.count == 3)
+    search.move()
+    search.replacement = "slot_$1"
+    search.replace()
+    #expect(workspace.editor.string == "🌙 item12 slot_34 item56 item78x")
+    search.replace(all: true)
+    #expect(workspace.editor.string == "🌙 slot_12 slot_34 slot_56 item78x")
+}
+
+@Test @MainActor func invalidRegexClearsResultsAndZeroWidthMatchesAdvance() {
+    _ = NSApplication.shared
+    let workspace = ScriptWorkspace()
+    let search = workspace.search
+    workspace.editor.load("ab ab")
+    search.show()
+    search.query = "ab"
+    search.options.regex = true
+    search.query = "("
+    #expect(search.patternError != nil)
+    #expect(search.matches.isEmpty)
+    search.replacement = "!"
+    search.replace(all: true)
+    #expect(workspace.editor.string == "ab ab")
+    search.query = "(?=ab)"
+    #expect(search.patternError == nil)
+    search.replace()
+    #expect(workspace.editor.string == "!ab ab")
+    #expect(search.index == 1)
+    search.replace(all: true)
+    #expect(workspace.editor.string == "!!ab !ab")
+}
+
+@Test @MainActor func searchSelectionTracksReplacementAndUndo() throws {
+    _ = NSApplication.shared
+    let workspace = ScriptWorkspace()
+    let editor = workspace.editor
+    let window = NSWindow(contentRect: editor.frame, styleMask: [.titled], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    window.contentView = editor
+    let search = workspace.search
+    let original = "🌙 foo Foo foo foo"
+    editor.load(original)
+    editor.setSelectedRange(NSRange(location: 7, length: 7))
+    search.show()
+    search.options.inSelection = true
+    search.query = "foo"
+    #expect(search.matches.count == 2)
+    search.replacement = "foobar"
+    search.replace()
+    #expect(search.matches.count == 2)
+    search.replacement = "x"
+    search.replace(all: true)
+    #expect(editor.string == "🌙 foo xbar x foo")
+    #expect(search.matches.isEmpty)
+    let undo = try #require(editor.undoManager)
+    undo.undo()
+    #expect(search.matches.count == 2)
+    search.options.inSelection = false
+    #expect(search.matches.count == 4)
+    search.close()
+}
+
+@Test @MainActor func selectionEdgesDoNotSplitWordsOrLeakAfterDeletion() {
+    _ = NSApplication.shared
+    let workspace = ScriptWorkspace()
+    let editor = workspace.editor
+    let search = workspace.search
+    editor.load("scat cat cats")
+    search.show()
+    editor.setSelectedRange(NSRange(location: 1, length: 11))
+    #expect(search.hasSelection)
+    search.options = EditorSearchOptions(wholeWord: true, inSelection: true)
+    search.query = "cat"
+    #expect(search.matches == [NSRange(location: 5, length: 3)])
+    search.options.wholeWord = false
+    search.query = "cat cat cat"
+    search.replace(all: true)
+    #expect(editor.string == "ss")
+    search.query = "s"
+    #expect(search.matches.isEmpty)
+    search.close()
+    #expect(!search.options.inSelection)
+}
+
+@Test @MainActor func selectionMovesWithEditsBeforeItAndExcludesAdjacentReplacements() {
+    _ = NSApplication.shared
+    let workspace = ScriptWorkspace()
+    let editor = workspace.editor
+    let search = workspace.search
+    editor.load("a cat!")
+    editor.setSelectedRange(NSRange(location: 2, length: 3))
+    search.show()
+    search.options.inSelection = true
+    editor.insertText("🌙", replacementRange: NSRange(location: 0, length: 1))
+    editor.insertText("cat", replacementRange: NSRange(location: 6, length: 1))
+    #expect(search.matches == [NSRange(location: 3, length: 3)])
+    search.replacement = "dog"
+    search.replace(all: true)
+    #expect(editor.string == "🌙 dogcat")
 }

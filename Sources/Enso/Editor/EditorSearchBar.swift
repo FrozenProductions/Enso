@@ -12,7 +12,13 @@ struct EditorSearchBar: View {
                     .focused($isFinding)
                     .onSubmit { search.move() }
                     .padding(.leading, 10)
-                if !search.query.isEmpty {
+                if let error = search.patternError {
+                    Text("Invalid regex")
+                        .font(.callout)
+                        .foregroundStyle(.red)
+                        .fixedSize()
+                        .help(error)
+                } else if !search.query.isEmpty {
                     Text(search.matches.isEmpty ? "No matches" : "\(search.index + 1)/\(search.matches.count)")
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -39,6 +45,21 @@ struct EditorSearchBar: View {
             .labelStyle(.iconOnly)
             .buttonStyle(SearchButtonStyle(icon: true))
             .frame(height: 30)
+            HStack(spacing: EditorPanel.inset) {
+                Toggle("Aa", isOn: $search.options.matchCase)
+                    .accessibilityLabel("Match case")
+                    .help("Match case")
+                Toggle("Whole Word", isOn: $search.options.wholeWord)
+                    .help("Match complete words only")
+                Toggle("Regex", isOn: $search.options.regex)
+                    .help("Use regular expressions and $1, $2… in replacements")
+                Toggle("In Selection", isOn: $search.options.inSelection)
+                    .disabled(!search.hasSelection && !search.options.inSelection)
+                    .help("Limit Find and Replace to the selected code")
+            }
+            .toggleStyle(SearchOptionStyle())
+            .font(.callout)
+            .padding(.top, EditorPanel.inset)
             if search.isReplacing {
                 VStack(spacing: EditorPanel.inset) {
                     Divider().padding(.horizontal, 8)
