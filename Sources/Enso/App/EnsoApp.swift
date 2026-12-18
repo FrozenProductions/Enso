@@ -9,6 +9,7 @@ enum EnsoApp {
     static func main() {
         let app = NSApplication.shared
         app.delegate = delegate
+        AppMenu(delegate: delegate).install(on: app)
         app.run()
     }
 }

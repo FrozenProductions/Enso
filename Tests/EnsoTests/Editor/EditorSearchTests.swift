@@ -174,14 +174,16 @@ import Testing
     let window = try #require(workspace.window as? ScriptWindow)
     defer { window.close() }
     workspace.editor.load("abc abc")
+    let menu = AppMenu(delegate: EnsoDelegate()).main
+    let selectAll = try #require(menu.item(withTitle: "Edit")?.submenu?.item(withTitle: "Select All"))
+    #expect(selectAll.target == nil)
+    #expect(selectAll.keyEquivalent == "a")
+    #expect(selectAll.keyEquivalentModifierMask == .command)
+    let action = try #require(selectAll.action)
     workspace.search.show(replacing: true)
     workspace.search.query = "abc"
     workspace.search.replacement = "new text"
     window.layoutIfNeeded()
-    let event = try #require(NSEvent.keyEvent(
-        with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
-        windowNumber: window.windowNumber, context: nil, characters: "a",
-        charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0))
     func textFields(in view: NSView) -> [NSTextField] {
         if let field = view as? NSTextField { return [field] }
         return view.subviews.flatMap { textFields(in: $0) }
@@ -192,12 +194,12 @@ import Testing
         try #require(window.makeFirstResponder(input))
         let field = try #require(input.currentEditor() as? NSTextView)
         field.setSelectedRange(NSRange(location: 1, length: 0))
-        #expect(window.performKeyEquivalent(with: event))
+        #expect(NSApp.sendAction(action, to: window.firstResponder, from: selectAll))
         #expect(field.selectedRange() == NSRange(location: 0, length: value.utf16.count))
         #expect(workspace.editor.selectedRange().length == 0)
     }
     try #require(window.makeFirstResponder(workspace.editor))
-    #expect(window.performKeyEquivalent(with: event))
+    #expect(NSApp.sendAction(action, to: window.firstResponder, from: selectAll))
     #expect(workspace.editor.selectedRange() == NSRange(location: 0, length: 7))
     withExtendedLifetime(controller) {}
 }

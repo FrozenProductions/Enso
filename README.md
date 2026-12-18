@@ -31,6 +31,9 @@ The wheel opens on launch by default. Click a section to select it, or use the k
 | Shortcut | Action |
 | --- | --- |
 | ⌘E | Show or hide the wheel |
+| ⌘, | Open Settings |
+| ⌘N / ⌘O | Start a new script or open a .luau file |
+| ⌘H / ⌘Q | Hide or quit Enso |
 | Tab / ⇧Tab | Move to the next or previous item |
 | Return / Space | Select the focused item |
 | ⌘ + drag | Reorder scripts within a page or move them between pages |
@@ -45,7 +48,8 @@ The wheel opens on launch by default. Click a section to select it, or use the k
 | ⇧⌘K | Delete lines |
 | ⌘L | Select the current line or expand the selection to whole lines |
 | ⌘S | Save the current script in the editor |
-| ⌘W | Close the editor window |
+| ⇧⌘S | Save a copy under a new name |
+| ⌘W | Close the active window |
 
 In **Settings → General**, you can change the shortcut, position the wheel at your cursor, or set **Open wheel to → Script list** to skip the home screen.
 
@@ -63,7 +67,9 @@ Press **⌘S** to name and save your script. You’ll find it under **Scripts �
 
 The editor closes by default after you press **⌘S** or click **Save**. To keep editing, turn off **Settings → Editor → Close editor after saving**.
 
-To add existing `.luau` files, choose **Settings → About → Show in Finder** and drop them into the folder that opens.
+**File → Open…** starts in your library. If you choose a `.luau` file elsewhere, Save updates that file in place. **Save a Copy…** creates a sibling file and switches the editor to the copy. New scripts use the library.
+
+To add existing `.luau` files to the wheel, choose **Settings → About → Show in Finder** and drop them into the folder that opens.
 
 ```text
 ~/Library/Application Support/Enso/Scripts/

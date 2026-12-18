@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 @MainActor
 final class EnsoDelegate: NSObject, NSApplicationDelegate {
@@ -70,6 +71,31 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
         panel.present { [weak self] option in self?.select(option) }
     }
 
+    @objc func showSettings(_ sender: Any?) {
+        settingsWindow.present()
+    }
+
+    @objc func newScript(_ sender: Any?) {
+        guard !panel.isMorphing else { return }
+        editor.presentFromMenu()
+    }
+
+    @objc func openScript(_ sender: Any?) {
+        guard !panel.isMorphing else { return }
+        let picker = NSOpenPanel()
+        picker.directoryURL = ScriptStore().directory
+        picker.allowedContentTypes = [UTType(filenameExtension: "luau") ?? .plainText]
+        picker.canChooseDirectories = false
+        picker.resolvesAliases = true
+        guard picker.runModal() == .OK, let url = picker.url else { return }
+        editor.presentFromMenu(url)
+    }
+
+    @objc func showGuide(_ sender: Any?) {
+        guard let url = URL(string: "https://github.com/FrozenProductions/Enso#readme") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     private func settings() {
         // Transfer focus directly from the wheel before it can return to the underlying app.
         settingsWindow.present(from: panel)
@@ -95,9 +121,14 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private var editor: EditorWindow {
+        if let editorWindow { return editorWindow }
+        let controller = EditorWindow(wheel: panel)
+        editorWindow = controller
+        return controller
+    }
+
     private func showEditor(_ file: ScriptFile? = nil) {
-        let editor = editorWindow ?? EditorWindow(wheel: panel)
-        editorWindow = editor
         editor.present(file) { [panel] error in
             if let file { panel.refreshScripts(after: file, target: file.url) }
             NSAlert(error: error).runModal()

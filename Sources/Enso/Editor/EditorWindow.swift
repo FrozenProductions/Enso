@@ -5,30 +5,54 @@ final class ScriptWindow: EnsoWindow {
     var nameButton = CGRect.zero
     weak var workspace: ScriptWorkspace?
 
-    // Enso has no Edit menu. AppKit can offer key equivalents to unfocused subviews.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if handlePanelShortcut(event) { return true }
-        guard let text = firstResponder as? NSTextView else { return super.performKeyEquivalent(with: event) }
-        let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
-        let key = event.charactersIgnoringModifiers?.lowercased()
-        if let editor = text as? LuauTextView, editor.handleLineCommand(event) { return true }
-        if modifiers == [.command, .shift], key == "z" {
-            text.undoManager?.redo()
-            return true
-        }
-        guard modifiers == .command else { return super.performKeyEquivalent(with: event) }
-        switch key {
-        case "a": text.selectAll(nil)
-        case "c": text.copy(nil)
-        case "x": text.cut(nil)
-        case "v": text.pasteAsPlainText(nil)
-        case "z": text.undoManager?.undo()
-        case "s": workspace?.save()
-        case "w": performClose(nil)
-        default: return super.performKeyEquivalent(with: event)
-        }
-        return true
+        if let editor = firstResponder as? LuauTextView, editor.handleLineCommand(event) { return true }
+        return super.performKeyEquivalent(with: event)
     }
+
+    override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(saveScript(_:)):
+            return workspace?.canSave == true && workspace?.naming == nil
+        case #selector(findNext(_:)), #selector(findPrevious(_:)):
+            return workspace?.search.canNavigate == true && workspace?.naming == nil
+        case #selector(saveCopy(_:)), #selector(toggleFind(_:)), #selector(toggleReplace(_:)), #selector(toggleGoToLine(_:)):
+            return workspace != nil && workspace?.naming == nil
+        case #selector(toggleLineNumbers(_:)):
+            item.state = EditorPreferences.shared.options.showLineNumbers ? .on : .off
+            return true
+        case #selector(toggleWrapping(_:)):
+            item.state = EditorPreferences.shared.options.wrapLongLines ? .on : .off
+            return true
+        default:
+            return super.validateMenuItem(item)
+        }
+    }
+
+    @objc func saveScript(_ sender: Any?) { workspace?.save() }
+    @objc func saveCopy(_ sender: Any?) { workspace?.beginNaming(.copy) }
+    @objc func toggleLineNumbers(_ sender: Any?) { EditorPreferences.shared.options.showLineNumbers.toggle() }
+    @objc func toggleWrapping(_ sender: Any?) { EditorPreferences.shared.options.wrapLongLines.toggle() }
+
+    @objc func toggleFind(_ sender: Any?) {
+        guard let workspace else { return }
+        workspace.goToLine.close()
+        if workspace.search.isVisible { workspace.search.close() } else { workspace.search.show() }
+    }
+
+    @objc func toggleReplace(_ sender: Any?) {
+        workspace?.goToLine.close()
+        workspace?.search.toggleReplace()
+    }
+
+    @objc func toggleGoToLine(_ sender: Any?) {
+        guard let workspace else { return }
+        workspace.search.close()
+        if workspace.goToLine.isVisible { workspace.goToLine.close() } else { workspace.goToLine.show() }
+    }
+
+    @objc func findNext(_ sender: Any?) { workspace?.search.move() }
+    @objc func findPrevious(_ sender: Any?) { workspace?.search.move(backward: true) }
 
     private func handlePanelShortcut(_ event: NSEvent) -> Bool {
         guard let workspace, workspace.naming == nil else { return false }
@@ -37,16 +61,13 @@ final class ScriptWindow: EnsoWindow {
         let key = event.charactersIgnoringModifiers?.lowercased()
         let goToLine = workspace.goToLine
         if modifiers == .command, key == "p" {
-            search.close()
-            if goToLine.isVisible { goToLine.close() } else { goToLine.show() }
+            toggleGoToLine(nil)
         } else if goToLine.isVisible, modifiers.isEmpty, event.keyCode == 53 {
             goToLine.close()
         } else if modifiers == [.command, .option], key == "f" {
-            goToLine.close()
-            search.toggleReplace()
+            toggleReplace(nil)
         } else if modifiers == .command, key == "f" {
-            goToLine.close()
-            if search.isVisible { search.close() } else { search.show() }
+            toggleFind(nil)
         } else if search.isVisible, modifiers.isEmpty, event.keyCode == 53 {
             search.close()
         } else if search.isVisible, modifiers == .shift, event.keyCode == 36,
@@ -94,6 +115,7 @@ final class ScriptWindow: EnsoWindow {
 final class EditorWindow: NSObject, NSWindowDelegate {
     private let wheel: WheelPanel
     private let window: ScriptWindow
+    private var returnsToWheel = false
     let workspace: ScriptWorkspace
     private let backdrop = NSHostingView(rootView: EnsoGlass(shape: RoundedRectangle(cornerRadius: 16)))
 
@@ -143,11 +165,27 @@ final class EditorWindow: NSObject, NSWindowDelegate {
 
     func canQuit() -> Bool { workspace.confirmChanges() }
 
+    func presentFromMenu(_ url: URL? = nil) {
+        guard workspace.naming == nil else { return }
+        do {
+            let file = url.map { ScriptFile(url: $0, modified: .distantPast) }
+            let source = url.map { ScriptStore(directory: $0.deletingLastPathComponent()) }
+            guard try workspace.openDocument(file, from: source, confirm: workspace.confirmChanges) else {
+                if workspace.naming != nil { focusEditor() }
+                return
+            }
+            focusEditor()
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+
     func present(_ file: ScriptFile? = nil, onFailure: ((Error) -> Void)? = nil) {
         guard workspace.open(file, onFailure: onFailure) else {
             if workspace.naming != nil { focusEditor() }
             return
         }
+        returnsToWheel = true
         if window.isVisible || window.isMiniaturized {
             focusEditor()
             return
@@ -158,7 +196,8 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard !wheel.isMorphing, workspace.confirmChanges() else { return false }
         workspace.didClose()
-        transition(opening: false)
+        if returnsToWheel { transition(opening: false) }
+        returnsToWheel = false
         return true
     }
 
@@ -209,6 +248,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     func closeAfterTrash(_ url: URL) {
         guard workspace.matches(url) else { return }
         workspace.didClose()
+        returnsToWheel = false
         window.close()
     }
 

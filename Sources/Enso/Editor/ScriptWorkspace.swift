@@ -9,7 +9,8 @@ final class ScriptWorkspace {
     let editor = LuauTextView(frame: .zero)
     let search: EditorSearch
     let goToLine: GoToLine
-    let store: ScriptStore
+    private let library: ScriptStore
+    private var store: ScriptStore
     private let preferences: EditorPreferences
     weak var window: NSWindow?
     private var original = ""
@@ -24,6 +25,7 @@ final class ScriptWorkspace {
 
     init(store: ScriptStore = ScriptStore(), preferences: EditorPreferences = .shared) {
         self.preferences = preferences
+        library = store
         self.store = store
         search = EditorSearch(editor: editor)
         goToLine = GoToLine(editor: editor)
@@ -44,7 +46,8 @@ final class ScriptWorkspace {
         }
     }
 
-    func openDocument(_ file: ScriptFile?, confirm: () -> Bool) throws -> Bool {
+    func openDocument(_ file: ScriptFile?, from source: ScriptStore? = nil, confirm: () -> Bool) throws -> Bool {
+        let store = source ?? library
         if let file {
             let item = try store.member(file)
             if matches(item.url) { return true }
@@ -65,6 +68,7 @@ final class ScriptWorkspace {
             original = ""
             setTitle(title)
         }
+        self.store = store
         naming = nil
         hasChosenName = file != nil
         search.close()
