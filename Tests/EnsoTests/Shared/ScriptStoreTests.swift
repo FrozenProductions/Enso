@@ -45,6 +45,23 @@ private func withStore(_ body: (ScriptStore) throws -> Void) throws {
     }
 }
 
+@Test func availableNameSkipsEntriesOutsideTheLibrary() throws {
+    try withStore { store in
+        let directory = store.directory
+        try FileManager.default.createDirectory(
+            at: directory.appending(component: "Untitled 2.luau"), withIntermediateDirectories: true)
+        try Data().write(to: directory.appending(component: "Untitled.LUAU"))
+        try FileManager.default.createSymbolicLink(
+            at: directory.appending(component: "Untitled 3.luau"),
+            withDestinationURL: directory.appending(component: "missing"))
+
+        #expect(try store.list().isEmpty)
+        let name = try store.availableName()
+        #expect(name == "Untitled 4")
+        _ = try store.create("return 1", named: name)
+    }
+}
+
 @Test func libraryShowsRecentScriptsFirst() throws {
     try withStore { store in
         let older = try store.create("one", named: "Alpha")

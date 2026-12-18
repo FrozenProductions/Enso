@@ -70,11 +70,22 @@ struct ScriptStore {
         }
     }
 
+    private func filenameKey(_ filename: String) -> String {
+        filename.folding(options: .caseInsensitive, locale: nil)
+    }
+
+    private func occupiedFilenames(excluding current: URL? = nil) throws -> Set<String> {
+        try prepareDirectory()
+        // Directories, symlinks, and differently-cased extensions also reserve names.
+        let entries = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        return Set(entries.filter { $0 != current?.lastPathComponent }.map(filenameKey))
+    }
+
     func availableName() throws -> String {
-        let names = Set(try list().map { $0.name.lowercased() })
+        let names = try occupiedFilenames()
         var name = "Untitled"
         var index = 1
-        while names.contains(name.lowercased()) {
+        while names.contains(filenameKey(name + ".luau")) {
             index += 1
             name = "Untitled \(index)"
         }
@@ -144,13 +155,9 @@ struct ScriptStore {
         guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains(":"),
             name.rangeOfCharacter(from: .controlCharacters) == nil
         else { throw Failure.invalidName }
-        try prepareDirectory()
-        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        let names = try occupiedFilenames(excluding: current)
         let filename = name + ".luau"
-        // A directory, symlink, or differently-cased extension is a collision too.
-        guard !names.contains(where: {
-            $0 != current?.lastPathComponent && $0.caseInsensitiveCompare(filename) == .orderedSame
-        }) else { throw Failure.duplicate }
+        guard !names.contains(filenameKey(filename)) else { throw Failure.duplicate }
         return directory.appending(component: filename)
     }
 }
