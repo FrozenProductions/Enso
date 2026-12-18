@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AboutView: View {
     @ObservedObject private var updater = AppUpdater.shared
+    @State private var isShowingChangelog = false
     @State private var failure: String?
 
     private var version: String {
@@ -30,11 +31,7 @@ struct AboutView: View {
                     isOn: Binding(get: { updater.installsAutomatically }, set: { updater.setAutomaticInstallation($0) }))
                     .disabled(!updater.checksAutomatically)
                 row("Changelog", "See what changed in each release") {
-                    actionButton("View Releases") {
-                        if let url = URL(string: "https://github.com/FrozenProductions/Enso/releases") {
-                            NSWorkspace.shared.open(url)
-                        }
-                    }
+                    actionButton("View Changelog") { isShowingChangelog = true }
                 }
             }
             LuminareSection {
@@ -55,6 +52,13 @@ struct AboutView: View {
             }
         }
         .luminareFormSpacing(16)
+        .luminareModal(isPresented: $isShowingChangelog) {
+            ChangelogView(isPresented: $isShowingChangelog)
+        }
+        .luminareModalStyle(.sheet)
+        .luminareModalPresentation(.windowCenter)
+        .luminareModalCornerRadius(24)
+        .luminareModalClosesOnDefocus()
         .alert(
             "Couldn’t open file or folder",
             isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })

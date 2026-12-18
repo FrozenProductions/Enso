@@ -20,7 +20,7 @@ The app is ad hoc signed and hasn’t been notarized by Apple. macOS may block i
 
 ## Updates
 
-Open **Settings → About** to check for updates or view the full changelog on GitHub. Enso checks automatically by default and shows release notes when an update is available. Enable **Automatically install updates** to let Sparkle download updates in the background and install them when you quit.
+Open **Settings → About** to check for updates or read the changelog without leaving Enso. Enso checks automatically by default and shows release notes when an update is available. Enable **Automatically install updates** to let Sparkle download updates in the background and install them when you quit.
 
 If your copy predates the updater, install the first update-enabled release manually. Debug builds skip the updater.
 
