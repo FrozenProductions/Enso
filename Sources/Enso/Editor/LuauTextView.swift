@@ -118,6 +118,18 @@ final class LuauTextView: NSTextView {
         }
     }
 
+    override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.isDisjoint(with: [.command, .control]),
+            let key = event.characters, handleDelimiter(key)
+        { return }
+        super.keyDown(with: event)
+    }
+
+    override func deleteBackward(_ sender: Any?) {
+        if deleteEmptyPair() { return }
+        super.deleteBackward(sender)
+    }
+
     override func insertTab(_ sender: Any?) {
         guard options.insertSpaces else { return super.insertTab(sender) }
         insertText(options.indentation, replacementRange: selectedRange())

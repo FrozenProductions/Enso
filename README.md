@@ -51,6 +51,8 @@ In **Settings → General**, you can change the shortcut, position the wheel at 
 
 Choose **Scripts → Create Script** to start writing. The editor supports Luau syntax highlighting, automatic indentation, line wrapping, and relative line numbers.
 
+The editor automatically closes parentheses, brackets, braces, quotes, and backticks. Type an opening character to wrap selected text, type the closing character to skip over it, or press Delete inside an empty pair to remove both characters.
+
 Press **⌘S** to name and save your script. You’ll find it under **Scripts → View Scripts**, with the most recently modified files first by default. Select a script to open it, execute it, or move it to the Trash.
 
 The editor closes by default after you press **⌘S** or click **Save**. To keep editing, turn off **Settings → Editor → Close editor after saving**.
