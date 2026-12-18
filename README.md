@@ -18,6 +18,12 @@ The prebuilt app runs on Apple silicon Macs with macOS 14 or newer.
 
 The app is ad hoc signed and hasn’t been notarized by Apple. macOS may block it on first launch.
 
+## Updates
+
+Open **Settings → About** to check for updates or view the full changelog on GitHub. Enso checks automatically by default and shows release notes when an update is available. Enable **Automatically install updates** to let Sparkle download updates in the background and install them when you quit.
+
+If your copy predates the updater, install the first update-enabled release manually. Debug builds skip the updater.
+
 ## Using the wheel
 
 The wheel opens on launch. Click a section to select it, or use the keyboard. Enso keeps running in the background when you dismiss the wheel.
@@ -72,7 +78,11 @@ To include the window and keyboard focus tests, run `ENSO_WINDOW_TESTS=1 swift t
 
 When a branch push changes any `.swift` file, GitHub Actions runs the non-graphical tests for each commit in that push. Other branch pushes skip CI.
 
-Pushing a new tag always tests the tagged commit, even if no Swift files changed. If the tests pass, GitHub Actions builds and publishes `Enso-macOS-arm64.zip` as a GitHub Release.
+Push a new stable version tag such as `v1.1` or `v1.1.1` to test and release the tagged commit. Use an increasing version. CI uses the numeric version for both bundle version fields. To write the changelog, commit `ReleaseNotes/<tag>.md` (for example, `ReleaseNotes/v1.1.md`) before tagging. Otherwise CI generates notes from GitHub. The same notes appear in the GitHub Release and the signed Sparkle feed.
+
+CI publishes `Enso-macOS-arm64.zip` and `appcast.xml` together. Enso reads the feed from the latest GitHub Release. Editing release text on GitHub later does not change the signed feed.
+
+The Actions secret `SPARKLE_PRIVATE_KEY` must match `SUPublicEDKey` in `Resources/Info.plist`. The original key is stored under the Sparkle account `FrozenProductions.Enso` in the signing Mac’s login Keychain. Keep a secure backup and restrict who can push release tags.
 
 ## License
 

@@ -9,6 +9,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        AppUpdater.shared.start()
         let status = ShortcutStore.shared.installHandler { [weak self] pressed in
             self?.handleShortcut(pressed: pressed)
         }

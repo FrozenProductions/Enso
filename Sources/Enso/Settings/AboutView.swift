@@ -2,6 +2,7 @@ import Luminare
 import SwiftUI
 
 struct AboutView: View {
+    @ObservedObject private var updater = AppUpdater.shared
     @State private var failure: String?
 
     private var version: String {
@@ -17,11 +18,32 @@ struct AboutView: View {
                 identity
             }
             LuminareSection {
+                row("Software Updates", "Check for new versions of Enso") {
+                    actionButton("Check for Updates…", tinted: true, action: { updater.check() })
+                        .disabled(!updater.canCheck)
+                }
+                LuminareToggle(
+                    "Automatically check for updates",
+                    isOn: Binding(get: { updater.checksAutomatically }, set: { updater.setAutomaticChecks($0) }))
+                LuminareToggle(
+                    "Automatically install updates",
+                    isOn: Binding(get: { updater.installsAutomatically }, set: { updater.setAutomaticInstallation($0) }))
+                    .disabled(!updater.checksAutomatically)
+                row("Changelog", "See what changed in each release") {
+                    actionButton("View Releases") {
+                        if let url = URL(string: "https://github.com/FrozenProductions/Enso/releases") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
+            }
+            LuminareSection {
                 row("Script Library", "Luau scripts saved on this Mac") {
                     actionButton("Show in Finder", tinted: true, action: showScripts)
                 }
             }
             LuminareSection {
+                credit("Sparkle", "Software updates")
                 credit("Luminare", "Settings interface")
                 credit("Haze", "Variable blur effects")
                 credit("SwiftUI Introspect", "Native view access", file: "swiftui-introspect")

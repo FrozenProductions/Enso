@@ -8,9 +8,16 @@
     <key>CFBundleIconFile</key><string>Enso.icns</string>
     <key>CFBundleIdentifier</key><string>local.newui.Orbit</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>3</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleVersion</key><string>1.1</string>
+    <key>CFBundleShortVersionString</key><string>1.1</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
+    <key>SUFeedURL</key><string>https://github.com/FrozenProductions/Enso/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key><string>jV8qtyxzqDtK+1z2RgQfvbcUnK0L0o44OZbYT9LfYZ0=</string>
+    <key>SURequireSignedFeed</key><true/>
+    <key>SURequireFeedBundleIdentifier</key><true/>
+    <key>SUVerifyUpdateBeforeExtraction</key><true/>
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>SUAutomaticallyUpdate</key><false/>
 </dict>
 </plist>
