@@ -41,7 +41,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
                 shortcuts.apply(shortcuts.current)
             }
         }
-        if !panel.isVisible { show() }
+        if !Preferences.shared.startHidden, !panel.isVisible { show() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

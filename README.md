@@ -26,7 +26,7 @@ If your copy predates the updater, install the first update-enabled release manu
 
 ## Using the wheel
 
-The wheel opens on launch. Click a section to select it, or use the keyboard. Enso keeps running in the background when you dismiss the wheel. It appears in the Dock and the **⌘Tab** app switcher while Settings or the editor is open, including when minimized.
+The wheel opens on launch by default. Click a section to select it, or use the keyboard. Enso keeps running in the background when you dismiss the wheel. It appears in the Dock and the **⌘Tab** app switcher while Settings or the editor is open, including when minimized.
 
 | Shortcut | Action |
 | --- | --- |
@@ -48,6 +48,8 @@ The wheel opens on launch. Click a section to select it, or use the keyboard. En
 | ⌘W | Close the editor window |
 
 In **Settings → General**, you can change the shortcut, position the wheel at your cursor, or set **Open wheel to → Script list** to skip the home screen.
+
+Turn on **Settings → General → Start hidden** to launch Enso in the background, including at login. Press your wheel shortcut or open Enso again to show the wheel.
 
 Closing Settings returns you to the home wheel by default. To stay in your previous app, turn off **Settings → General → Return to wheel after closing Settings**.
 

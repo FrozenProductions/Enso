@@ -104,6 +104,8 @@ struct SettingsView: View {
             WheelPreview(size: preferences.size)
             LuminareSection {
                 LoginItemRow(login: login)
+                LuminareToggle("Start hidden", isOn: $preferences.startHidden)
+                    .help("Start Enso without showing the wheel. Press \(shortcuts.current.label) to open it.")
                 shortcutRow
                 LuminareCompose("Open wheel to") {
                     CapsuleSelector(selection: $preferences.wheelStartScreen, options: [.home, .scriptList]) {

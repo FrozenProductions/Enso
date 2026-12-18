@@ -6,6 +6,7 @@ final class Preferences: ObservableObject {
     static let sizes = 280.0...480.0
 
     private enum Defaults {
+        static let startHidden = false
         static let wheelStartScreen = WheelStartScreen.home
         static let returnAfterSettings = true
         static let wheelPosition = WheelPosition.center
@@ -18,6 +19,7 @@ final class Preferences: ObservableObject {
         static let duration = 130.0
     }
 
+    @AppStorage var startHidden: Bool
     @AppStorage var returnAfterSettings: Bool
     @AppStorage var wheelStartScreen: WheelStartScreen
     @AppStorage("wheelPosition") var wheelPosition = Defaults.wheelPosition
@@ -30,6 +32,7 @@ final class Preferences: ObservableObject {
     @AppStorage("animationDuration") var duration = Defaults.duration
 
     init(wheelStartDefaults: UserDefaults? = nil) {
+        _startHidden = AppStorage(wrappedValue: Defaults.startHidden, "startHidden", store: wheelStartDefaults)
         _returnAfterSettings = AppStorage(
             wrappedValue: Defaults.returnAfterSettings, "returnAfterSettings", store: wheelStartDefaults)
         _wheelStartScreen = AppStorage(
@@ -37,6 +40,7 @@ final class Preferences: ObservableObject {
     }
 
     func reset() {
+        startHidden = Defaults.startHidden
         returnAfterSettings = Defaults.returnAfterSettings
         wheelStartScreen = Defaults.wheelStartScreen
         wheelPosition = Defaults.wheelPosition
