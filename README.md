@@ -37,6 +37,11 @@ The wheel opens on launch. Click a section to select it, or use the keyboard. En
 | Esc | Cancel a drag, return from script actions to the library, or dismiss the wheel |
 | ⌘F | Toggle Find and Replace in the editor |
 | ⌘G / ⇧⌘G | Jump to the next or previous match |
+| ⌘/ | Toggle Luau comments on the current or selected lines |
+| ⇧⌘D | Duplicate lines |
+| ⌥↑ / ⌥↓ | Move lines up or down |
+| ⇧⌘K | Delete lines |
+| ⌘L | Select the current line or expand the selection to whole lines |
 | ⌘S | Save the current script in the editor |
 | ⌘W | Close the editor window |
 

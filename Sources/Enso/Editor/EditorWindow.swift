@@ -10,6 +10,7 @@ final class ScriptWindow: EnsoWindow {
         guard let text = firstResponder as? NSTextView else { return super.performKeyEquivalent(with: event) }
         let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
         let key = event.charactersIgnoringModifiers?.lowercased()
+        if let editor = text as? LuauTextView, editor.handleLineCommand(event) { return true }
         if modifiers == [.command, .shift], key == "z" {
             text.undoManager?.redo()
             return true
@@ -46,7 +47,11 @@ final class ScriptWindow: EnsoWindow {
     }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, handleSearchShortcut(event) { return }
+        if event.type == .keyDown {
+            if handleSearchShortcut(event) { return }
+            // Option-arrow events can bypass key equivalents and go straight to the responder.
+            if let editor = firstResponder as? LuauTextView, editor.handleLineCommand(event) { return }
+        }
         if event.type == .leftMouseDown, isHeaderBackground(event.locationInWindow) {
             performDrag(with: event)
             return
