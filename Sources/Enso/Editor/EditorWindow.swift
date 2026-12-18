@@ -7,6 +7,7 @@ final class ScriptWindow: EnsoWindow {
 
     // Enso has no Edit menu. AppKit can offer key equivalents to unfocused subviews.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if handlePanelShortcut(event) { return true }
         guard let text = firstResponder as? NSTextView else { return super.performKeyEquivalent(with: event) }
         let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
         let key = event.charactersIgnoringModifiers?.lowercased()
@@ -29,12 +30,19 @@ final class ScriptWindow: EnsoWindow {
         return true
     }
 
-    private func handleSearchShortcut(_ event: NSEvent) -> Bool {
+    private func handlePanelShortcut(_ event: NSEvent) -> Bool {
         guard let workspace, workspace.naming == nil else { return false }
         let search = workspace.search
         let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
         let key = event.charactersIgnoringModifiers?.lowercased()
-        if modifiers == .command, key == "f" {
+        let goToLine = workspace.goToLine
+        if modifiers == .command, key == "p" {
+            search.close()
+            if goToLine.isVisible { goToLine.close() } else { goToLine.show() }
+        } else if goToLine.isVisible, modifiers.isEmpty, event.keyCode == 53 {
+            goToLine.close()
+        } else if modifiers == .command, key == "f" {
+            goToLine.close()
             if search.isVisible { search.close() } else { search.show() }
         } else if search.isVisible, modifiers.isEmpty, event.keyCode == 53 {
             search.close()
@@ -48,7 +56,7 @@ final class ScriptWindow: EnsoWindow {
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown {
-            if handleSearchShortcut(event) { return }
+            if handlePanelShortcut(event) { return }
             // Option-arrow events can bypass key equivalents and go straight to the responder.
             if let editor = firstResponder as? LuauTextView, editor.handleLineCommand(event) { return }
         }
@@ -220,6 +228,7 @@ private struct EditorCard: View {
     let workspace: ScriptWorkspace
     @ObservedObject private var preferences = EditorPreferences.shared
     @State private var notchFrame = CGRect.zero
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var cardShape: AnyShape {
         if #available(macOS 26, *) {
@@ -242,6 +251,16 @@ private struct EditorCard: View {
             EditorScrollView(editor: workspace.editor, options: preferences.options)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
+                .overlay(alignment: .top) {
+                    ZStack {
+                        if workspace.goToLine.isVisible {
+                            GoToLineBar(destination: workspace.goToLine)
+                                .transition(.notchDrop(width: notchFrame.width))
+                        }
+                    }
+                    .animation(reduceMotion || Preferences.shared.duration == 0 ? nil : .easeInOut(duration: 0.38),
+                               value: workspace.goToLine.isVisible)
+                }
                 .overlay(alignment: .topTrailing) {
                     if workspace.search.isVisible {
                         EditorSearchBar(search: workspace.search)

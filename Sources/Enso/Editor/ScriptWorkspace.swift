@@ -8,6 +8,7 @@ final class ScriptWorkspace {
 
     let editor = LuauTextView(frame: .zero)
     let search: EditorSearch
+    let goToLine: GoToLine
     let store: ScriptStore
     private let preferences: EditorPreferences
     weak var window: NSWindow?
@@ -25,6 +26,7 @@ final class ScriptWorkspace {
         self.preferences = preferences
         self.store = store
         search = EditorSearch(editor: editor)
+        goToLine = GoToLine(editor: editor)
         editor.configure()
         editor.onEdit = { [weak self] in
             guard let self else { return }
@@ -66,6 +68,7 @@ final class ScriptWorkspace {
         naming = nil
         hasChosenName = file != nil
         search.close()
+        goToLine.close()
         editor.load(original)
         setEdited(false)
         focus()
@@ -77,7 +80,9 @@ final class ScriptWorkspace {
     func blocksTrash(of item: URL) -> Bool { matches(item) && hasUnsavedChanges }
 
     func focus() {
-        if search.isVisible {
+        if goToLine.isVisible {
+            goToLine.focus()
+        } else if search.isVisible {
             search.focusFind()
         } else {
             window?.makeFirstResponder(editor)
@@ -203,6 +208,7 @@ final class ScriptWorkspace {
 
     func didClose() {
         search.close()
+        goToLine.close()
         url = nil
         hasUnsavedChanges = false
         naming = nil

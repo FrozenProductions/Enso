@@ -35,6 +35,7 @@ The wheel opens on launch. Click a section to select it, or use the keyboard. En
 | Return / Space | Select the focused item |
 | ⌘ + drag | Reorder scripts within a page or move them between pages |
 | Esc | Cancel a drag, return from script actions to the library, or dismiss the wheel |
+| ⌘P | Go to a line or line:column (for example, 42:8) |
 | ⌘F | Toggle Find and Replace in the editor |
 | ⌘G / ⇧⌘G | Jump to the next or previous match |
 | ⌘/ | Toggle Luau comments on the current or selected lines |
