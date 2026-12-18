@@ -66,5 +66,6 @@ import Testing
     editor.selectAll(nil)
     try send("D", 2, [.command, .shift])
     #expect(editor.string == original + "\r\n" + original)
+    // Keep the window delegate alive until deferred window.close().
     withExtendedLifetime(controller) {}
 }

@@ -14,10 +14,9 @@ import Testing
     search.query = "all"
     workspace.goToLine.show()
     window.layoutIfNeeded()
-    for _ in 0..<30 {
-        if (window.firstResponder as? NSTextView)?.isFieldEditor == true { break }
-        try await Task.sleep(for: .milliseconds(10))
+    try await waitUntil {
         window.layoutIfNeeded()
+        return (window.firstResponder as? NSTextView)?.isFieldEditor == true
     }
     try #require((window.firstResponder as? NSTextView)?.isFieldEditor == true)
     let find = try #require(NSEvent.keyEvent(
@@ -25,17 +24,19 @@ import Testing
         windowNumber: window.windowNumber, context: nil, characters: "f",
         charactersIgnoringModifiers: "f", isARepeat: false, keyCode: 3))
     window.sendEvent(find)
-    for _ in 0..<30 {
+    try await waitUntil {
         window.layoutIfNeeded()
-        try #require(!search.isPending && search.matches.count == 62)
-        if let field = window.firstResponder as? NSTextView, field.isFieldEditor, field.string == "all" { break }
-        try await Task.sleep(for: .milliseconds(10))
+        guard let field = window.firstResponder as? NSTextView else { return false }
+        return field.isFieldEditor && field.string == "all" && !search.isPending && search.matches.count == 62
     }
     let field = try #require(window.firstResponder as? NSTextView)
+    #expect(!search.isPending)
+    #expect(search.matches.count == 62)
     try #require(field.isFieldEditor && field.string == "all")
     await Task.yield()
     #expect(!search.isPending)
     #expect(search.matches.count == 62)
+    // Keep the window delegate alive until deferred window.close().
     withExtendedLifetime(controller) {}
 }
 
@@ -87,10 +88,9 @@ import Testing
         window.layoutIfNeeded()
     }
     try send("p", 35, .command)
-    for _ in 0..<30 {
-        if let field = window.firstResponder as? NSTextView, field.isFieldEditor { break }
-        try await Task.sleep(for: .milliseconds(10))
+    try await waitUntil {
         window.layoutIfNeeded()
+        return (window.firstResponder as? NSTextView)?.isFieldEditor == true
     }
     let field = try #require(window.firstResponder as? NSTextView)
     try #require(field.isFieldEditor)
@@ -109,5 +109,6 @@ import Testing
     #expect(!workspace.goToLine.isVisible)
     #expect(window.firstResponder === editor)
     #expect(editor.selectedRange().location == 997)
+    // Keep the window delegate alive until deferred window.close().
     withExtendedLifetime(controller) {}
 }

@@ -90,10 +90,9 @@ import Testing
     window.layoutIfNeeded()
     workspace.focus()
     try send("f", 3, .command)
-    for _ in 0..<20 {
-        if let text = window.firstResponder as? NSTextView, text.isFieldEditor { break }
-        try await Task.sleep(for: .milliseconds(10))
+    try await waitUntil {
         window.layoutIfNeeded()
+        return (window.firstResponder as? NSTextView)?.isFieldEditor == true
     }
     let field = try #require(window.firstResponder as? NSTextView)
     try #require(field.isFieldEditor)
@@ -134,6 +133,7 @@ import Testing
     try send("\u{1B}", 53, [])
     #expect(!workspace.search.isVisible)
     #expect(window.firstResponder === workspace.editor)
+    // Keep the window delegate alive until deferred window.close().
     withExtendedLifetime(controller) {}
 }
 
@@ -201,6 +201,7 @@ import Testing
     try #require(window.makeFirstResponder(workspace.editor))
     #expect(NSApp.sendAction(action, to: window.firstResponder, from: selectAll))
     #expect(workspace.editor.selectedRange() == NSRange(location: 0, length: 7))
+    // Keep the window delegate alive until deferred window.close().
     withExtendedLifetime(controller) {}
 }
 

@@ -105,10 +105,6 @@ enum WheelScreen: Hashable {
         if case .library(let page) = self, option == .next { return page.index + 1 < page.count }
         return true
     }
-
-    func angle(for option: WheelOption) -> Double {
-        sectors.first { $0.option == option }?.center ?? 0
-    }
 }
 
 @Observable

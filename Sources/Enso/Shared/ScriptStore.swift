@@ -13,6 +13,7 @@ struct ScriptStore {
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
     var directory = URL.applicationSupportDirectory.appending(path: "Enso/Scripts", directoryHint: .isDirectory)
+    var orderDefaults = UserDefaults.standard
 
     enum Failure: LocalizedError {
         case invalidName, duplicate, changed, unavailable, caseOnly
@@ -38,22 +39,22 @@ struct ScriptStore {
     private var orderKey: String { "scriptOrder." + directory.standardizedFileURL.path }
 
     func saveOrder(_ files: [ScriptFile]) {
-        UserDefaults.standard.set(files.map { $0.url.lastPathComponent }, forKey: orderKey)
+        orderDefaults.set(files.map { $0.url.lastPathComponent }, forKey: orderKey)
     }
 
     private func replaceInOrder(_ url: URL, with target: URL?) {
-        guard var names = UserDefaults.standard.stringArray(forKey: orderKey),
+        guard var names = orderDefaults.stringArray(forKey: orderKey),
               let index = names.firstIndex(of: url.lastPathComponent) else { return }
         names.remove(at: index)
         if let target { names.insert(target.lastPathComponent, at: index) }
-        UserDefaults.standard.set(names, forKey: orderKey)
+        orderDefaults.set(names, forKey: orderKey)
     }
 
     func list() throws -> [ScriptFile] {
         try prepareDirectory()
         let manager = FileManager.default
         let urls = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-        let names = UserDefaults.standard.stringArray(forKey: orderKey) ?? []
+        let names = orderDefaults.stringArray(forKey: orderKey) ?? []
         let ranks = Dictionary(names.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
         return try urls.compactMap { url -> ScriptFile? in
             guard url.pathExtension == "luau" else { return nil }

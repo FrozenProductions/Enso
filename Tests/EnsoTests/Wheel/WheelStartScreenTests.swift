@@ -4,17 +4,16 @@ import Testing
 @testable import Enso
 
 @Test @MainActor func wheelLaunchPreferencesDefaultToVisibleHomeAndPersist() throws {
-    let name = "Enso.WheelStartScreenTests." + UUID().uuidString
-    let defaults = try #require(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
-    let preferences = Preferences(wheelStartDefaults: defaults)
-    #expect(preferences.wheelStartScreen == .home)
-    #expect(!preferences.startHidden)
-    preferences.wheelStartScreen = .scriptList
-    preferences.startHidden = true
-    let restored = Preferences(wheelStartDefaults: defaults)
-    #expect(restored.wheelStartScreen == .scriptList)
-    #expect(restored.startHidden)
+    try withTemporaryDefaults { defaults in
+        let preferences = Preferences(wheelStartDefaults: defaults)
+        #expect(preferences.wheelStartScreen == .home)
+        #expect(!preferences.startHidden)
+        preferences.wheelStartScreen = .scriptList
+        preferences.startHidden = true
+        let restored = Preferences(wheelStartDefaults: defaults)
+        #expect(restored.wheelStartScreen == .scriptList)
+        #expect(restored.startHidden)
+    }
 }
 
 @Test func openingHomeDoesNotReadScripts() {

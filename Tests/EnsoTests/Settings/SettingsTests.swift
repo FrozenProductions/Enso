@@ -6,42 +6,38 @@ import Testing
 @testable import Enso
 
 @Test @MainActor func accentDefaultsToMacOSAndPersistsIndependentlyOfTheme() throws {
-    let name = UUID().uuidString
-    let defaults = try #require(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
-    let preferences = Preferences(wheelStartDefaults: defaults)
-    #expect(preferences.accent == .system)
-    #expect(preferences.accent.color == Color(nsColor: .controlAccentColor))
-    preferences.accent = .purple
-    let restored = Preferences(wheelStartDefaults: defaults)
-    #expect(restored.accent == .purple)
-    #expect(restored.theme == .auto)
-    restored.accent = .system
-    #expect(Preferences(wheelStartDefaults: defaults).accent == .system)
+    try withTemporaryDefaults { defaults in
+        let preferences = Preferences(wheelStartDefaults: defaults)
+        #expect(preferences.accent == .system)
+        #expect(preferences.accent.color == Color(nsColor: .controlAccentColor))
+        preferences.accent = .purple
+        let restored = Preferences(wheelStartDefaults: defaults)
+        #expect(restored.accent == .purple)
+        #expect(restored.theme == .auto)
+        restored.accent = .system
+        #expect(Preferences(wheelStartDefaults: defaults).accent == .system)
+    }
 }
 
 @Test @MainActor func appThemeFollowsSystemByDefaultAndPersistsOverrides() throws {
     let app = NSApplication.shared
     let original = app.appearance
-    let name = UUID().uuidString
-    let defaults = try #require(UserDefaults(suiteName: name))
-    defer {
-        app.appearance = original
-        defaults.removePersistentDomain(forName: name)
+    defer { app.appearance = original }
+    try withTemporaryDefaults { defaults in
+        let preferences = Preferences(wheelStartDefaults: defaults)
+        #expect(preferences.theme == .auto)
+        preferences.theme = .dark
+        #expect(app.appearance?.name == .darkAqua)
+        #expect(Preferences(wheelStartDefaults: defaults).theme == .dark)
+        preferences.theme = .light
+        #expect(app.appearance?.name == .aqua)
+        preferences.theme = .auto
+        #expect(app.appearance == nil)
+        #expect(Preferences(wheelStartDefaults: defaults).theme == .auto)
     }
-    let preferences = Preferences(wheelStartDefaults: defaults)
-    #expect(preferences.theme == .auto)
-    preferences.theme = .dark
-    #expect(app.appearance?.name == .darkAqua)
-    #expect(Preferences(wheelStartDefaults: defaults).theme == .dark)
-    preferences.theme = .light
-    #expect(app.appearance?.name == .aqua)
-    preferences.theme = .auto
-    #expect(app.appearance == nil)
-    #expect(Preferences(wheelStartDefaults: defaults).theme == .auto)
 }
 
-@Test @MainActor func settingsHeaderDragLeavesWindowControlsAndBodyClickable() throws {
+@Test @MainActor func settingsHeaderDragRegionExcludesWindowControlsAndBody() throws {
     _ = NSApplication.shared
     let settings = SettingsWindow()
     let window = try #require(settings.window as? SettingsStyledWindow)
@@ -67,66 +63,66 @@ import Testing
 @Test(.enabled(if: ProcessInfo.processInfo.environment["ENSO_WINDOW_TESTS"] == "1"))
 @MainActor func closingSettingsReturnsToWheelWithoutReplacingAnOpenPanel() async throws {
     _ = NSApplication.shared
-    let name = UUID().uuidString
-    let defaults = try #require(UserDefaults(suiteName: name))
-    let preferences = Preferences(wheelStartDefaults: defaults)
-    let settings = SettingsWindow(preferences: preferences)
-    let panel = WheelPanel()
-    defer {
+    try await withTemporaryDefaults { defaults in
+        let preferences = Preferences(wheelStartDefaults: defaults)
+        let settings = SettingsWindow(preferences: preferences)
+        let panel = WheelPanel()
+        defer {
+            panel.orderOut(nil)
+            settings.window.close()
+        }
+        @MainActor
+        func closeSettings(checkFocusTransfer: Bool = false) async {
+            settings.window.close()
+            if checkFocusTransfer {
+                panel.resignKey()
+                #expect(panel.isOpen)
+                #expect(!panel.ignoresMouseEvents)
+            }
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+        }
+
+        panel.present(startingAt: .home) { _ in }
+        settings.present(from: panel)
         panel.orderOut(nil)
-        settings.window.close()
-        defaults.removePersistentDomain(forName: name)
+        await closeSettings()
+        #expect(panel.isOpen)
+
+        settings.present(from: panel)
+        panel.present(startingAt: .home) { _ in }
+        let content = try #require(panel.contentView)
+        await closeSettings(checkFocusTransfer: true)
+        #expect(panel.isOpen)
+        #expect(panel.contentView === content)
+        #expect(!panel.ignoresMouseEvents)
+
+        settings.present(from: panel)
+        panel.present(startingAt: .home) { _ in }
+        // Let the entrance finish, then simulate losing focus to the Settings close button.
+        try await Task.sleep(for: .milliseconds(600))
+        let beforeDismissal = panel.contentView
+        panel.dismiss()
+        let wasCollapsing = panel.isVisible
+        await closeSettings()
+        try await waitUntil { panel.isOpen && !panel.ignoresMouseEvents }
+        #expect(panel.isOpen)
+        #expect(!panel.ignoresMouseEvents)
+        if wasCollapsing { #expect(panel.contentView === beforeDismissal) }
+
+        settings.present(from: panel)
+        panel.present(startingAt: .home) { _ in }
+        panel.orderOut(nil)
+        await closeSettings()
+        #expect(panel.isOpen)
+
+        preferences.returnAfterSettings = false
+        settings.present(from: panel)
+        panel.orderOut(nil)
+        await closeSettings()
+        #expect(!panel.isOpen)
     }
-    func closeSettings(checkFocusTransfer: Bool = false) async {
-        settings.window.close()
-        if checkFocusTransfer {
-            panel.resignKey()
-            #expect(panel.isOpen)
-            #expect(!panel.ignoresMouseEvents)
-        }
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
-        }
-    }
-
-    panel.present(startingAt: .home) { _ in }
-    settings.present(from: panel)
-    panel.orderOut(nil)
-    await closeSettings()
-    #expect(panel.isOpen)
-
-    settings.present(from: panel)
-    panel.present(startingAt: .home) { _ in }
-    let content = try #require(panel.contentView)
-    await closeSettings(checkFocusTransfer: true)
-    #expect(panel.isOpen)
-    #expect(panel.contentView === content)
-    #expect(!panel.ignoresMouseEvents)
-
-    settings.present(from: panel)
-    panel.present(startingAt: .home) { _ in }
-    // Let the entrance finish, then simulate losing focus to the Settings close button.
-    try await Task.sleep(for: .milliseconds(600))
-    let beforeDismissal = panel.contentView
-    panel.dismiss()
-    let wasCollapsing = panel.isVisible
-    await closeSettings()
-    try await Task.sleep(for: .milliseconds(600))
-    #expect(panel.isOpen)
-    #expect(!panel.ignoresMouseEvents)
-    if wasCollapsing { #expect(panel.contentView === beforeDismissal) }
-
-    settings.present(from: panel)
-    panel.present(startingAt: .home) { _ in }
-    panel.orderOut(nil)
-    await closeSettings()
-    #expect(panel.isOpen)
-
-    preferences.returnAfterSettings = false
-    settings.present(from: panel)
-    panel.orderOut(nil)
-    await closeSettings()
-    #expect(!panel.isOpen)
 }
 
 @Test(.enabled(if: ProcessInfo.processInfo.environment["ENSO_WINDOW_TESTS"] == "1"))

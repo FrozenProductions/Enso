@@ -3,17 +3,8 @@ import Testing
 
 @testable import Enso
 
-private func withStore(_ body: (ScriptStore) throws -> Void) throws {
-    let directory = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
-    let store = ScriptStore(directory: directory)
-    defer {
-        do { try FileManager.default.removeItem(at: directory) } catch { Issue.record(error) }
-    }
-    try body(store)
-}
-
 @Test func scriptLifecycle() throws {
-    try withStore { store in
+    try withTemporaryStore { store in
         #expect(try store.list().isEmpty)
         let first = try store.create("print('🌙')", named: " Moon.luau ")
         let reopened = ScriptStore(directory: store.directory)
@@ -30,7 +21,7 @@ private func withStore(_ body: (ScriptStore) throws -> Void) throws {
 }
 
 @Test func scriptSafeguards() throws {
-    try withStore { store in
+    try withTemporaryStore { store in
         let first = try store.create("first", named: "Untitled")
         #expect(try store.availableName() == "Untitled 2")
         let second = try store.create("second", named: "Other")
@@ -46,7 +37,7 @@ private func withStore(_ body: (ScriptStore) throws -> Void) throws {
 }
 
 @Test func availableNameSkipsEntriesOutsideTheLibrary() throws {
-    try withStore { store in
+    try withTemporaryStore { store in
         let directory = store.directory
         try FileManager.default.createDirectory(
             at: directory.appending(component: "Untitled 2.luau"), withIntermediateDirectories: true)
@@ -63,7 +54,7 @@ private func withStore(_ body: (ScriptStore) throws -> Void) throws {
 }
 
 @Test func libraryShowsRecentScriptsFirst() throws {
-    try withStore { store in
+    try withTemporaryStore { store in
         let older = try store.create("one", named: "Alpha")
         try FileManager.default.setAttributes(
             [.modificationDate: Date(timeIntervalSince1970: 100)], ofItemAtPath: older.path)
@@ -76,7 +67,7 @@ private func withStore(_ body: (ScriptStore) throws -> Void) throws {
 }
 
 @Test func namingDraftDoesNotCreateFile() throws {
-    try withStore { store in
+    try withTemporaryStore { store in
         let target = try store.destination("  Evening.luau ")
         #expect(target.lastPathComponent == "Evening.luau")
         #expect(try store.list().isEmpty)
@@ -88,7 +79,7 @@ private func withStore(_ body: (ScriptStore) throws -> Void) throws {
 
 
 @Test func libraryRenameAndTrashCheckDirectoryEntry() throws {
-    try withStore { store in
+    try withTemporaryStore { store in
         let url = try store.create("unchanged", named: "Moon")
         let first = try #require(store.list().first)
         #expect(try store.rename(first, to: " Moon.LUAU ") == url)
@@ -124,7 +115,7 @@ private func withStore(_ body: (ScriptStore) throws -> Void) throws {
 }
 
 @Test func libraryCaseOnlyRenameNeverOverwrites() throws {
-    try withStore { store in
+    try withTemporaryStore { store in
         let original = try store.create("keep", named: "Case")
         let item = try #require(store.list().first)
         do {
@@ -139,15 +130,17 @@ private func withStore(_ body: (ScriptStore) throws -> Void) throws {
 }
 
 @Test func customOrderSurvivesEditsAndRename() throws {
-    try withStore { store in
-        defer { UserDefaults.standard.removeObject(forKey: "scriptOrder." + store.directory.standardizedFileURL.path) }
-        _ = try store.create("one", named: "One")
-        let two = try store.create("two", named: "Two")
-        store.saveOrder(try store.list().sorted { $0.name < $1.name })
-        try store.update("edited", at: two, original: "two")
-        _ = try store.rename(two, to: "Renamed")
-        _ = try store.create("three", named: "Three")
-        let reopened = ScriptStore(directory: store.directory)
-        #expect(try reopened.list().map(\.name) == ["One", "Renamed", "Three"])
+    try withTemporaryDefaults { defaults in
+        try withTemporaryDirectory { directory in
+            let store = ScriptStore(directory: directory, orderDefaults: defaults)
+            _ = try store.create("one", named: "One")
+            let two = try store.create("two", named: "Two")
+            store.saveOrder(try store.list().sorted { $0.name < $1.name })
+            try store.update("edited", at: two, original: "two")
+            _ = try store.rename(two, to: "Renamed")
+            _ = try store.create("three", named: "Three")
+            let reopened = ScriptStore(directory: directory, orderDefaults: defaults)
+            #expect(try reopened.list().map(\.name) == ["One", "Renamed", "Three"])
+        }
     }
 }

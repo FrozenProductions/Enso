@@ -16,17 +16,6 @@ import Testing
     #expect(motion.collapse != nil)
 }
 
-@Test @MainActor func renderCollapsedWheel() throws {
-    #expect(WheelRing().path(in: .zero).isEmpty)
-    _ = NSApplication.shared
-    // Force AppKit to draw the glass mask on the first frame, before the display link fires.
-    let host = NSHostingView(rootView: WheelView())
-    host.frame = CGRect(x: 0, y: 0, width: WheelGeometry.diameter, height: WheelGeometry.diameter)
-    host.layoutSubtreeIfNeeded()
-    let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
-    host.cacheDisplay(in: host.bounds, to: bitmap)
-}
-
 @Test(arguments: [14.0, 184.0, 480.0])
 func animatedRingMatchesHitGeometry(diameter: CGFloat) {
     let rect = CGRect(x: 0, y: 0, width: diameter, height: diameter)

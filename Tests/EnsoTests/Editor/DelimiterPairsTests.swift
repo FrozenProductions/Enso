@@ -75,5 +75,6 @@ import Testing
     editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
     #expect(editor.handleDelimiter("("))
     #expect(editor.string == "--[[\n]]()")
+    // Keep the window delegate alive until deferred window.close().
     withExtendedLifetime(controller) {}
 }

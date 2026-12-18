@@ -122,10 +122,10 @@ func scriptPageCoverage(fileCount: Int) {
     }
 }
 
-@Test func scriptActionKeyboardBackAndRefreshKeepSelection() {
+@Test func scriptActionKeyboardFocusCyclesAndInvokesOnlyCurrentFile() {
     let files = scripts(8)
-    let nav = WheelNavigation()
     let file = files[7]
+    let nav = WheelNavigation()
     var invoked: [WheelOption] = []
     nav.showScripts(files, page: 1)
     nav.select(.file(file)) { invoked.append($0) }
@@ -146,35 +146,54 @@ func scriptPageCoverage(fileCount: Int) {
     nav.select(execute, showingFocus: true) { invoked.append($0) }
     #expect(nav.visibleFocus == execute)
     #expect(invoked == [execute])
+}
 
+@Test func refreshUpdatesScriptActionSelection() {
+    let files = scripts(8)
+    let file = files[7]
+    let nav = WheelNavigation()
+    nav.showScripts(files, page: 1)
+    nav.select(.file(file)) { _ in }
     nav.select(.scriptAction(.open, file)) { _ in }
     let updated = ScriptFile(url: file.url, modified: .now, fileNumber: file.fileNumber)
     let sorted = [updated] + files.dropLast()
     nav.refresh(sorted, replacing: file, with: file.url)
     #expect(nav.screen == .scriptActions(updated, page: 0))
     #expect(nav.focus == .scriptAction(.open, updated))
-    nav.select(.back) { invoked.append($0) }
+    nav.select(.back) { _ in }
+    #expect(nav.screen == .library(ScriptPage(sorted, page: 0)))
     #expect(nav.focus == .file(updated))
+}
 
-    nav.showScripts(files, page: 1)
+@Test func refreshFallsBackWhenReplacedFileIdentityChanges() {
+    let files = scripts(8)
     let last = files[6]
-    nav.select(.file(last)) { invoked.append($0) }
+    let nav = WheelNavigation()
+    nav.showScripts(files, page: 1)
+    nav.select(.file(last)) { _ in }
     let replacement = ScriptFile(url: last.url, modified: .now, fileNumber: 99)
-    let refreshed = Array(files.prefix(6)) + [replacement, file]
+    let refreshed = Array(files.prefix(6)) + [replacement, files[7]]
     nav.refresh(refreshed, replacing: last, with: last.url)
     #expect(nav.screen == .library(ScriptPage(refreshed, page: 1)))
     #expect(nav.focus == .file(replacement))
+}
 
+@Test func refreshRemovingFilesClampsFocusAndFallsBackToCreateScript() {
+    let files = scripts(8)
+    let last = files[6]
+    let nav = WheelNavigation()
     nav.showScripts(Array(files.prefix(7)), page: 1)
-    nav.select(.file(last)) { invoked.append($0) }
+    nav.select(.file(last)) { _ in }
     nav.refresh(Array(files.prefix(6)), replacing: last, with: nil)
     #expect(nav.screen == .library(ScriptPage(Array(files.prefix(6)))))
     #expect(nav.focus == .file(files[5]))
+
+    var invoked: [WheelOption] = []
     nav.showScripts([last])
     nav.select(.file(last)) { invoked.append($0) }
     nav.refresh([], replacing: last, with: nil)
     #expect(nav.focus == .createScript)
-    #expect(invoked == [execute])
+    #expect(invoked.isEmpty)
 }
 
 @Test func pointerBackRestoresSelectionWithoutKeyboardOutline() {

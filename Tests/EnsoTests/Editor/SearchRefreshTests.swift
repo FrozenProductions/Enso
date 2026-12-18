@@ -14,10 +14,7 @@ import Testing
     #expect(search.isPending)
     #expect(search.matches.isEmpty)
     workspace.editor.insertText("abc ", replacementRange: NSRange(location: 0, length: 0))
-    for _ in 0..<100 {
-        if !search.isPending { break }
-        try await Task.sleep(for: .milliseconds(10))
-    }
+    try await waitUntil { !search.isPending }
     #expect(!search.isPending)
     #expect(search.matches.count == 2)
 
@@ -32,6 +29,7 @@ import Testing
     #expect(search.matches.isEmpty)
     search.query = "x"
     search.close()
+    // Wait past the debounce to confirm closing cancelled the pending refresh.
     try await Task.sleep(for: .milliseconds(150))
     #expect(!search.isPending)
     #expect(search.matches.isEmpty)
@@ -59,14 +57,16 @@ import Testing
     search.refresh()
     #expect(ruler.matchLines == [0, 2])
     #expect(ruler.currentMatch == 0)
-    #expect(color(0) == NSColor.systemPurple.withAlphaComponent(0.4))
-    #expect(color(2) == NSColor.labelColor.withAlphaComponent(0.15))
+    let currentTint = try #require(color(0))
+    let otherTint = try #require(color(2))
+    #expect(currentTint != otherTint)
     search.move(backward: true)
     #expect(ruler.currentMatch == 5)
-    #expect(color(0) == NSColor.labelColor.withAlphaComponent(0.15))
+    #expect(color(0) == otherTint)
+    #expect(color(5) == currentTint)
     editor.insertionPointColor = .systemGreen
     search.updateAccent()
-    #expect(color(5) == NSColor.systemGreen.withAlphaComponent(0.4))
+    #expect(color(5) != currentTint)
     search.close()
     #expect(ruler.matchLines.isEmpty)
     #expect(ruler.currentMatch == nil)

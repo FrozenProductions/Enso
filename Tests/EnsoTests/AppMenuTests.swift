@@ -36,30 +36,8 @@ import Testing
     #expect(NSApp.sendAction(copyAction, to: window, from: copy))
     #expect(workspace.naming == .copy)
     #expect(!window.validateMenuItem(save))
+    // Keep the window delegate alive until deferred window.close().
     withExtendedLifetime(controller) {}
-}
-
-@Test @MainActor func menuOpenPreservesExternalLocationAndNewUsesLibrary() throws {
-    _ = NSApplication.shared
-    let folder = FileManager.default.temporaryDirectory.appending(component: UUID().uuidString)
-    let library = ScriptStore(directory: folder.appending(component: "library"))
-    let external = ScriptStore(directory: folder.appending(component: "external"))
-    let url = try external.create("one", named: "Example")
-    defer {
-        do { try FileManager.default.removeItem(at: folder) } catch { Issue.record(error) }
-    }
-    let workspace = ScriptWorkspace(store: library)
-    let file = try #require(external.list().first)
-    try #require(workspace.openDocument(file, from: external) { true })
-    workspace.editor.insertText("two", replacementRange: NSRange(location: 0, length: 3))
-    #expect(try !workspace.openDocument(nil) { false })
-    try workspace.saveEdits()
-    #expect(try external.read(url) == "two")
-    try workspace.saveEdits(as: "Copy")
-    #expect(try external.list().count == 2)
-    try #require(workspace.openDocument(nil) { true })
-    try workspace.saveEdits(as: "New")
-    #expect(try library.list().map(\.name) == ["New"])
 }
 
 @Test(.enabled(if: ProcessInfo.processInfo.environment["ENSO_WINDOW_TESTS"] == "1"))
@@ -87,12 +65,11 @@ import Testing
     }
     controller.focusEditor()
     app.activate(ignoringOtherApps: true)
-    for _ in 0..<100 {
+    try await waitUntil {
         while let event = app.nextEvent(matching: .any, until: .distantPast, inMode: .default, dequeue: true) {
             app.sendEvent(event)
         }
-        if window.isKeyWindow { break }
-        try await Task.sleep(for: .milliseconds(20))
+        return window.isKeyWindow
     }
     try #require(window.isKeyWindow)
     func send(_ key: String, _ code: UInt16, shift: Bool = false) throws {
@@ -142,5 +119,6 @@ import Testing
     defer { settings.close() }
     try send("w", 13)
     #expect(!settings.isVisible)
+    // Keep the window delegate and menu target alive until cleanup.
     withExtendedLifetime((controller, delegate)) {}
 }

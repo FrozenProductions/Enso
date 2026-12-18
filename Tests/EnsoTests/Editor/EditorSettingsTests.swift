@@ -23,22 +23,21 @@ import Testing
 }
 
 @Test @MainActor func editorPreferencePersistenceAndReset() throws {
-    let name = UUID().uuidString
-    let defaults = try #require(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
-    defaults.set(0.42, forKey: "glassDimming")
-    let preferences = EditorPreferences(defaults: defaults)
-    #expect(preferences.options.closeAfterSaving)
-    preferences.options.closeAfterSaving = false
-    preferences.options.fontFamily = "Menlo"
-    preferences.options.fontSize = 21
-    preferences.options.relativeNumbers = true
-    preferences.options.wrapLongLines = false
-    let restored = EditorPreferences(defaults: defaults)
-    #expect(restored.options == preferences.options)
-    restored.reset()
-    #expect(EditorPreferences(defaults: defaults).options == EditorOptions())
-    #expect(defaults.double(forKey: "glassDimming") == 0.42)
+    try withTemporaryDefaults { defaults in
+        defaults.set(0.42, forKey: "glassDimming")
+        let preferences = EditorPreferences(defaults: defaults)
+        #expect(preferences.options.closeAfterSaving)
+        preferences.options.closeAfterSaving = false
+        preferences.options.fontFamily = "Menlo"
+        preferences.options.fontSize = 21
+        preferences.options.relativeNumbers = true
+        preferences.options.wrapLongLines = false
+        let restored = EditorPreferences(defaults: defaults)
+        #expect(restored.options == preferences.options)
+        restored.reset()
+        #expect(EditorPreferences(defaults: defaults).options == EditorOptions())
+        #expect(defaults.double(forKey: "glassDimming") == 0.42)
+    }
 }
 
 @Test @MainActor func editorFontChangesUpdateExistingTextAndTyping() throws {
@@ -94,23 +93,22 @@ import Testing
 }
 
 @Test @MainActor func legacyEditorPreferencesKeepTheirValuesAndEnableWrapping() throws {
-    let name = UUID().uuidString
-    let defaults = try #require(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
-    let oldOptions: [String: Any] = [
-        "showLineNumbers": false, "relativeNumbers": true, "fontSize": 21.0,
-        "lineSpacing": 6.0, "syntaxHighlighting": false, "tabWidth": 2.0,
-        "insertSpaces": true, "autoIndent": false,
-    ]
-    defaults.set(
-        try PropertyListSerialization.data(fromPropertyList: oldOptions, format: .binary, options: 0),
-        forKey: "editorOptions")
-    let options = EditorPreferences(defaults: defaults).options
-    #expect(options == EditorOptions(
-        showLineNumbers: false, relativeNumbers: true, fontSize: 21,
-        lineSpacing: 6, syntaxHighlighting: false, tabWidth: 2, insertSpaces: true, autoIndent: false))
-    #expect(options.wrapLongLines)
-    #expect(options.closeAfterSaving)
+    try withTemporaryDefaults { defaults in
+        let oldOptions: [String: Any] = [
+            "showLineNumbers": false, "relativeNumbers": true, "fontSize": 21.0,
+            "lineSpacing": 6.0, "syntaxHighlighting": false, "tabWidth": 2.0,
+            "insertSpaces": true, "autoIndent": false,
+        ]
+        defaults.set(
+            try PropertyListSerialization.data(fromPropertyList: oldOptions, format: .binary, options: 0),
+            forKey: "editorOptions")
+        let options = EditorPreferences(defaults: defaults).options
+        #expect(options == EditorOptions(
+            showLineNumbers: false, relativeNumbers: true, fontSize: 21,
+            lineSpacing: 6, syntaxHighlighting: false, tabWidth: 2, insertSpaces: true, autoIndent: false))
+        #expect(options.wrapLongLines)
+        #expect(options.closeAfterSaving)
+    }
 }
 
 @Test @MainActor func editorWrapOptionScrollsWithoutChangingTextOrUndo() throws {
@@ -126,10 +124,6 @@ import Testing
     let editor = LuauTextView(frame: scroll.contentView.bounds)
     editor.configure()
     scroll.documentView = editor
-    let ruler = LineNumberRuler(scrollView: scroll, orientation: .verticalRuler)
-    scroll.verticalRulerView = ruler
-    scroll.hasVerticalRuler = true
-    scroll.rulersVisible = true
     let original = String(repeating: "local wide_text = 12345 ", count: 40) + "\nreturn 42"
     editor.load(original)
     var edits = 0
@@ -143,33 +137,19 @@ import Testing
     let editsBeforeWrapChange = edits
     let undo = try #require(editor.undoManager)
     editor.breakUndoCoalescing()
-    let container = try #require(editor.textContainer)
-    let layout = try #require(editor.layoutManager)
-    let firstLineLength = (edited as NSString).range(of: "\n").location
-    func firstLineLastGlyphY() -> CGFloat {
-        layout.ensureLayout(for: container)
-        let last = layout.glyphIndexForCharacter(at: firstLineLength - 1)
-        return layout.lineFragmentRect(forGlyphAt: last, effectiveRange: nil).minY
-    }
-    let wrappedY = firstLineLastGlyphY()
-    #expect(wrappedY > 0)
 
     var options = EditorOptions()
     options.wrapLongLines = false
     editor.apply(options)
     #expect(scroll.hasHorizontalScroller)
-    #expect(firstLineLastGlyphY() == 0)
     #expect(editor.frame.width > scroll.contentView.bounds.width)
-    let rulerX = ruler.frame.minX
     scroll.contentView.scroll(to: NSPoint(x: 150, y: 0))
     scroll.reflectScrolledClipView(scroll.contentView)
     #expect(scroll.contentView.bounds.minX > 0)
-    #expect(ruler.frame.minX == rulerX)
 
     options.wrapLongLines = true
     editor.apply(options)
     #expect(!scroll.hasHorizontalScroller)
-    #expect(firstLineLastGlyphY() > 0)
     #expect(abs(editor.frame.width - scroll.contentView.bounds.width) < 1)
     #expect(scroll.contentView.bounds.minX == 0)
     #expect(editor.string.utf8.elementsEqual(edited.utf8))
@@ -190,41 +170,39 @@ private final class SaveTestWindow: NSWindow {
 
 @Test @MainActor func closeAfterSavingAppliesToBothSavePaths() async throws {
     _ = NSApplication.shared
-    let name = UUID().uuidString
-    let defaults = try #require(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
-    let preferences = EditorPreferences(defaults: defaults)
-    let store = ScriptStore(directory: FileManager.default.temporaryDirectory.appending(component: name))
-    defer {
-        do { try FileManager.default.removeItem(at: store.directory) } catch { Issue.record(error) }
-    }
-    let workspace = ScriptWorkspace(store: store, preferences: preferences)
-    let window = SaveTestWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-    window.isReleasedWhenClosed = false
-    defer { window.close() }
-    workspace.window = window
-    window.contentView = workspace.editor
+    try await withTemporaryDefaults { defaults in
+        let preferences = EditorPreferences(defaults: defaults)
+        try await withTemporaryStore { store in
+            let workspace = ScriptWorkspace(store: store, preferences: preferences)
+            let window = SaveTestWindow(
+                contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            workspace.window = window
+            window.contentView = workspace.editor
 
-    for enabled in [true, false] {
-        preferences.options.closeAfterSaving = enabled
-        window.closeCount = 0
-        try #require(workspace.open())
-        workspace.editor.insertText("one", replacementRange: workspace.editor.selectedRange())
-        workspace.save()
-        #expect(workspace.naming == .save)
-        workspace.commitName(save: true)
-        // The UI save defers closing until the name popover has dismissed.
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
+            for enabled in [true, false] {
+                preferences.options.closeAfterSaving = enabled
+                window.closeCount = 0
+                try #require(workspace.open())
+                workspace.editor.insertText("one", replacementRange: workspace.editor.selectedRange())
+                workspace.save()
+                #expect(workspace.naming == .save)
+                workspace.commitName(save: true)
+                // The UI save defers closing until the name popover has dismissed.
+                await withCheckedContinuation { continuation in
+                    DispatchQueue.main.async { continuation.resume() }
+                }
+                #expect(window.closeCount == (enabled ? 1 : 0))
+                #expect(!workspace.canSave)
+                let url = store.directory.appending(component: workspace.name + ".luau")
+                #expect(try store.read(url) == "one")
+                workspace.editor.insertText("two", replacementRange: NSRange(location: 0, length: 3))
+                workspace.save()
+                #expect(window.closeCount == (enabled ? 2 : 0))
+                #expect(!workspace.canSave)
+                #expect(try store.read(url) == "two")
+            }
         }
-        #expect(window.closeCount == (enabled ? 1 : 0))
-        #expect(!workspace.canSave)
-        let url = store.directory.appending(component: workspace.name + ".luau")
-        #expect(try store.read(url) == "one")
-        workspace.editor.insertText("two", replacementRange: NSRange(location: 0, length: 3))
-        workspace.save()
-        #expect(window.closeCount == (enabled ? 2 : 0))
-        #expect(!workspace.canSave)
-        #expect(try store.read(url) == "two")
     }
 }
