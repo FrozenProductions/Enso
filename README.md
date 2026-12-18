@@ -35,6 +35,8 @@ The wheel opens on launch. Click a section to select it, or use the keyboard. En
 | Return / Space | Select the focused item |
 | ⌘ + drag | Reorder scripts within a page or move them between pages |
 | Esc | Cancel a drag, return from script actions to the library, or dismiss the wheel |
+| ⌘F | Toggle Find and Replace in the editor |
+| ⌘G / ⇧⌘G | Jump to the next or previous match |
 | ⌘S | Save the current script in the editor |
 | ⌘W | Close the editor window |
 
@@ -54,6 +56,10 @@ To add existing `.luau` files, choose **Settings → About → Show in Finder** 
 
 > [!IMPORTANT]
 > **Execute** sends the last saved version of the script. Save your changes first. You can write and manage scripts without an executor.
+
+### Find and replace
+
+Press **⌘F** to open the floating search panel in the editor’s upper-right corner. Select text first to search for it. Matches are case-sensitive. Choose **Replace** to change the current match or **Replace All** to change every match in the script. Leave the replacement empty to delete matches. Press **⌘F** again or **Esc** to close the panel and return to the code.
 
 ### Reorder scripts
 

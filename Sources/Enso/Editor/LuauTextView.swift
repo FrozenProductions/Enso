@@ -7,7 +7,6 @@ final class LuauTextView: NSTextView {
 
     private var options = EditorOptions()
     var onEdit: (() -> Void)?
-    var onSave: (() -> Void)?
 
     func load(_ text: String) {
         breakUndoCoalescing()
@@ -132,28 +131,6 @@ final class LuauTextView: NSTextView {
         let prefix = source.substring(with: NSRange(location: start, length: selection.location - start))
         let indent = prefix.prefix { $0 == " " || $0 == "\t" }
         insertText("\n" + indent, replacementRange: selection)
-    }
-
-    // Enso has no Edit menu to dispatch these commands.
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
-        let key = event.charactersIgnoringModifiers?.lowercased()
-        if modifiers == [.command, .shift], key == "z" {
-            undoManager?.redo()
-            return true
-        }
-        guard modifiers == .command else { return super.performKeyEquivalent(with: event) }
-        switch key {
-        case "a": selectAll(nil)
-        case "c": copy(nil)
-        case "x": cut(nil)
-        case "v": pasteAsPlainText(nil)
-        case "z": undoManager?.undo()
-        case "s": onSave?()
-        case "w": window?.performClose(nil)
-        default: return super.performKeyEquivalent(with: event)
-        }
-        return true
     }
 }
 

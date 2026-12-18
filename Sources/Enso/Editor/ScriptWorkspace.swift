@@ -7,6 +7,7 @@ final class ScriptWorkspace {
     enum Naming { case save, rename, copy }
 
     let editor = LuauTextView(frame: .zero)
+    let search: EditorSearch
     let store: ScriptStore
     weak var window: NSWindow?
     private var original = ""
@@ -21,12 +22,13 @@ final class ScriptWorkspace {
 
     init(store: ScriptStore = ScriptStore()) {
         self.store = store
+        search = EditorSearch(editor: editor)
         editor.configure()
         editor.onEdit = { [weak self] in
             guard let self else { return }
+            search.refresh()
             setEdited(!editor.string.utf8.elementsEqual(original.utf8))
         }
-        editor.onSave = { [weak self] in self?.save() }
     }
 
     func open(_ file: ScriptFile? = nil, onFailure: ((Error) -> Void)? = nil) -> Bool {
@@ -61,6 +63,7 @@ final class ScriptWorkspace {
         }
         naming = nil
         hasChosenName = file != nil
+        search.close()
         editor.load(original)
         setEdited(false)
         focus()
@@ -72,7 +75,11 @@ final class ScriptWorkspace {
     func blocksTrash(of item: URL) -> Bool { matches(item) && hasUnsavedChanges }
 
     func focus() {
-        window?.makeFirstResponder(editor)
+        if search.isVisible {
+            search.focusFind()
+        } else {
+            window?.makeFirstResponder(editor)
+        }
     }
 
     func beginNaming(_ action: Naming) {
@@ -185,6 +192,7 @@ final class ScriptWorkspace {
     }
 
     func didClose() {
+        search.close()
         url = nil
         hasUnsavedChanges = false
         naming = nil

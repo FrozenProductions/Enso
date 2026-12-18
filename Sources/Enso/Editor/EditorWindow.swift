@@ -3,8 +3,50 @@ import SwiftUI
 
 final class ScriptWindow: LuminareStyledWindow {
     var nameButton = CGRect.zero
+    weak var workspace: ScriptWorkspace?
+
+    // Enso has no Edit menu. AppKit can offer key equivalents to unfocused subviews.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard let text = firstResponder as? NSTextView else { return super.performKeyEquivalent(with: event) }
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        if modifiers == [.command, .shift], key == "z" {
+            text.undoManager?.redo()
+            return true
+        }
+        guard modifiers == .command else { return super.performKeyEquivalent(with: event) }
+        switch key {
+        case "a": text.selectAll(nil)
+        case "c": text.copy(nil)
+        case "x": text.cut(nil)
+        case "v": text.pasteAsPlainText(nil)
+        case "z": text.undoManager?.undo()
+        case "s": workspace?.save()
+        case "w": performClose(nil)
+        default: return super.performKeyEquivalent(with: event)
+        }
+        return true
+    }
+
+    private func handleSearchShortcut(_ event: NSEvent) -> Bool {
+        guard let workspace, workspace.naming == nil else { return false }
+        let search = workspace.search
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        if modifiers == .command, key == "f" {
+            if search.isVisible { search.close() } else { search.show() }
+        } else if search.isVisible, modifiers.isEmpty, event.keyCode == 53 {
+            search.close()
+        } else if search.isVisible, key == "g", modifiers == .command || modifiers == [.command, .shift] {
+            search.move(backward: modifiers.contains(.shift))
+        } else {
+            return false
+        }
+        return true
+    }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, handleSearchShortcut(event) { return }
         if event.type == .leftMouseDown, isHeaderBackground(event.locationInWindow) {
             performDrag(with: event)
             return
@@ -31,7 +73,7 @@ final class ScriptWindow: LuminareStyledWindow {
 @MainActor
 final class EditorWindow: NSObject, NSWindowDelegate {
     private let wheel: WheelPanel
-    private let window: LuminareStyledWindow
+    private let window: ScriptWindow
     let workspace: ScriptWorkspace
     private let backdrop = NSHostingView(rootView: EnsoGlass(shape: RoundedRectangle(cornerRadius: 16)))
 
@@ -45,6 +87,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
             backing: .buffered, defer: false)
         super.init()
         window.delegate = self
+        window.workspace = workspace
         window.animationBehavior = .none
         window.title = "Untitled.luau"
         window.titleVisibility = .hidden
@@ -195,6 +238,13 @@ private struct EditorCard: View {
             EditorScrollView(editor: workspace.editor, options: preferences.options)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
+                .overlay(alignment: .topTrailing) {
+                    if workspace.search.isVisible {
+                        EditorSearchBar(search: workspace.search)
+                            .padding(.top, 8)
+                            .padding(.trailing, 16)
+                    }
+                }
         }
         .luminareTint(overridingWith: .blue)
         .tint(.blue)
