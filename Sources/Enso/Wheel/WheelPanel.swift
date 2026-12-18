@@ -22,6 +22,7 @@ final class WheelPanel: NSPanel {
     private(set) var isPinned = false
     private var isClicking = false
     var blocksShortcut: Bool { isMorphing || isPinned || isClicking }
+    private var pageTurn: Task<Void, Never>?
     private var pressedOption: WheelOption?
 
     init() {
@@ -79,6 +80,7 @@ final class WheelPanel: NSPanel {
         entranceLink = nil
         isDismissing = false
         ignoresMouseEvents = false
+        endDrag(commit: false)
         let previous = navigation
         navigation = WheelNavigation(startingAt: returning ? .home : (start ?? Preferences.shared.wheelStartScreen))
         let animate = !returning && motion.duration > 0
@@ -140,6 +142,7 @@ final class WheelPanel: NSPanel {
             orderOut(nil)
             return
         }
+        endDrag(commit: false)
         isDismissing = true
         ignoresMouseEvents = true
         withAnimation(animation) {
@@ -156,6 +159,7 @@ final class WheelPanel: NSPanel {
         entranceLink = nil
         isDismissing = true
         isClicking = false
+        endDrag(commit: false)
         navigation.isPresented = false
         super.orderOut(sender)
         isDismissing = false
@@ -174,10 +178,32 @@ final class WheelPanel: NSPanel {
         }
     }
 
-    private func option(at location: CGPoint) -> WheelOption? {
+    private func option(at location: CGPoint, includeDisabled: Bool = false) -> WheelOption? {
         WheelGeometry.option(at: CGPoint(x: location.x, y: frame.height - location.y),
                              center: CGPoint(x: frame.width / 2, y: frame.height / 2),
-                             size: ringFrame.width, screen: navigation.screen)
+                             size: ringFrame.width, screen: navigation.screen, includeDisabled: includeDisabled)
+    }
+
+    private func endDrag(commit: Bool) {
+        pageTurn?.cancel()
+        pageTurn = nil
+        navigation.finishReorder(commit: commit)
+    }
+
+    private func drag(_ file: ScriptFile, at location: CGPoint) {
+        let target = option(at: location, includeDisabled: true)
+        let previous = navigation.reorder?.arrow
+        let pointer = CGPoint(x: location.x - frame.width / 2, y: frame.height / 2 - location.y)
+        navigation.dragScript(file, to: target, at: pointer)
+        guard previous != navigation.reorder?.arrow else { return }
+        pageTurn?.cancel()
+        guard navigation.reorder?.arrow != nil else { return }
+        pageTurn = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .milliseconds(500))
+                self?.navigation.turnDragPage()
+            } catch { return } // Pointer left the arrow or the drag ended.
+        }
     }
 
     override func sendEvent(_ event: NSEvent) {
@@ -188,9 +214,19 @@ final class WheelPanel: NSPanel {
             navigation.showsFocus = false
             isClicking = true
             pressedOption = option(at: event.locationInWindow)
+        case .leftMouseDragged:
+            guard isClicking, case .file(let file) = pressedOption,
+                  navigation.reorder != nil || event.modifierFlags.contains(.command) else { return }
+            drag(file, at: event.locationInWindow)
         case .leftMouseUp:
             guard isClicking else { return }
             isClicking = false
+            if let file = navigation.reorder?.file {
+                pressedOption = nil
+                drag(file, at: event.locationInWindow)
+                endDrag(commit: navigation.reorder?.canDrop == true)
+                return
+            }
             let hit = option(at: event.locationInWindow)
             let selected = hit == pressedOption ? hit : nil
             pressedOption = nil
@@ -200,6 +236,10 @@ final class WheelPanel: NSPanel {
             let outsideRing = !WheelGeometry.contains(distance: distance, size: ringFrame.width)
             if selected == nil && outsideRing { dismiss() }
         case .keyDown where !isPinned && !isMorphing:
+            if navigation.reorder != nil {
+                if event.keyCode == 53 { cancelOperation(nil) }
+                return
+            }
             let modifiers = event.modifierFlags.intersection([.command, .control, .option])
             if modifiers.isEmpty, event.keyCode == 48 {
                 navigation.stepFocus(backward: event.modifierFlags.contains(.shift))
@@ -222,7 +262,11 @@ final class WheelPanel: NSPanel {
 
     override func cancelOperation(_ sender: Any?) {
         guard !isPinned, !isMorphing else { return }
-        if case .scriptActions = navigation.screen {
+        if navigation.reorder != nil {
+            isClicking = false
+            pressedOption = nil
+            endDrag(commit: false)
+        } else if case .scriptActions = navigation.screen {
             activate(.back, showingFocus: true)
         } else {
             dismiss()

@@ -21,7 +21,7 @@ struct WheelView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var tooltip: WheelOption? {
-        guard preferences.labels, let hovered, screen.options.contains(hovered) else { return nil }
+        guard navigation.reorder == nil, preferences.labels, let hovered, screen.options.contains(hovered) else { return nil }
         return hovered
     }
 
@@ -81,8 +81,20 @@ struct WheelView: View {
                     .opacity(pose.progress)
             }
         }
-        // Keep hover coordinates and AppKit click targets stable throughout the animation.
         .frame(width: diameter, height: diameter)
+        .overlay {
+            if let drag = navigation.reorder {
+                WheelOption.file(drag.file).icon
+                    .padding(6)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    .shadow(radius: 4, y: 2)
+                    .scaleEffect(ratio)
+                    .offset(x: drag.pointer.x, y: drag.pointer.y)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        // Keep hover coordinates and AppKit click targets stable throughout the animation.
         .contentShape(Rectangle())
         .task(id: navigation.isPresented) {
             guard onActivate != nil, navigation.isPresented else { return }
@@ -105,6 +117,12 @@ struct WheelView: View {
                 pointer = nil
                 updateHover(nil, inside: false)
             }
+        }
+        .onChange(of: navigation.reorder?.pointer) { _, offset in
+            guard let offset else { return }
+            let point = CGPoint(x: diameter / 2 + offset.x, y: diameter / 2 + offset.y)
+            pointer = point
+            updateHover(option(at: point))
         }
         .onChange(of: screen) {
             // Keep the accumulated rotation across screens, including turns past 360°.
@@ -152,12 +170,13 @@ struct WheelView: View {
                 ForEach(screen.sectors, id: \.option) { slice in
                     let option = slice.option
                     let isHovered = hovered == option
+                    let isDragged = navigation.reorder.map { option == .file($0.file) } ?? false
                     Button { onActivate?(option) } label: { option.icon }
                         .buttonStyle(.plain)
                         .disabled(!screen.isEnabled(option))
                         .accessibilityLabel(primaryLabel(option))
                         .overlay { focusRing(option) }
-                        .opacity(screen.isEnabled(option) ? 1 : 0.3)
+                        .opacity(screen.isEnabled(option) && !isDragged ? 1 : 0.3)
                         .font(.system(size: 32, weight: .regular))
                         .foregroundStyle(usesClearGlass || isHovered ? Color.white : Color.primary)
                         .compositingGroup()

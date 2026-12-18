@@ -1,0 +1,65 @@
+import Foundation
+
+struct ScriptReorder {
+    let file: ScriptFile
+    let original: [ScriptFile]
+    let startPage: Int
+    var pointer: CGPoint
+    var target: WheelOption?
+    var arrow: WheelOption? {
+        target == .next || target == .previous ? target : nil
+    }
+    var canDrop: Bool {
+        if case .file = target { return true }
+        return didTurn
+    }
+    var didTurn = false
+}
+
+extension WheelNavigation {
+    func dragScript(_ file: ScriptFile, to target: WheelOption?, at pointer: CGPoint) {
+        guard case .library(let page) = screen else { return }
+        if reorder == nil {
+            guard page.files.contains(file) else { return }
+            reorder = ScriptReorder(file: file, original: files, startPage: page.index, pointer: pointer)
+        }
+        reorder?.pointer = pointer
+        // Previous becomes Back on the first page while the pointer is still on it.
+        if target == .back, reorder?.arrow == .previous, reorder?.didTurn == true { return }
+        if reorder?.target != target {
+            reorder?.target = target
+            reorder?.didTurn = false
+        }
+        guard case .file(let destination) = target, destination != file,
+              let index = files.firstIndex(of: destination) else { return }
+        moveDraggedScript(to: index)
+    }
+
+    @discardableResult
+    func turnDragPage() -> Bool {
+        guard let arrow = reorder?.arrow, case .library(let page) = screen,
+              screen.options.contains(arrow), screen.isEnabled(arrow) else { return false }
+        let boundary = page.index * ScriptPage.capacity
+        moveDraggedScript(to: arrow == .next ? boundary + ScriptPage.capacity : boundary - 1)
+        reorder?.didTurn = true
+        return true
+    }
+
+    private func moveDraggedScript(to index: Int) {
+        guard let file = reorder?.file, let source = files.firstIndex(of: file) else { return }
+        var preview = files
+        preview.remove(at: source)
+        preview.insert(file, at: index)
+        showScripts(preview, page: index / ScriptPage.capacity, selected: file)
+    }
+
+    func finishReorder(commit: Bool, save: ([ScriptFile]) -> Void = { ScriptStore().saveOrder($0) }) {
+        guard let reorder else { return }
+        self.reorder = nil
+        if !commit {
+            showScripts(reorder.original, page: reorder.startPage, selected: reorder.file)
+        } else if files != reorder.original {
+            save(files)
+        }
+    }
+}

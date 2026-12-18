@@ -32,7 +32,8 @@ enum WheelGeometry {
     }
 
     // Both SwiftUI hover and AppKit click coordinates are normalized to a top-left origin.
-    static func option(at point: CGPoint, center: CGPoint, size: CGFloat, screen: WheelScreen) -> WheelOption? {
+    static func option(at point: CGPoint, center: CGPoint, size: CGFloat, screen: WheelScreen,
+                       includeDisabled: Bool = false) -> WheelOption? {
         let dx = point.x - center.x
         let dy = point.y - center.y
         let distance = hypot(dx, dy)
@@ -40,7 +41,7 @@ enum WheelGeometry {
         // Angles run clockwise from the top, just like the icons and their highlights.
         let angle = atan2(dx, -dy) * 180 / .pi
         guard let option = screen.sectors.first(where: { $0.contains(angle) })?.option,
-            screen.isEnabled(option)
+            includeDisabled || screen.isEnabled(option)
         else { return nil }
         return option
     }

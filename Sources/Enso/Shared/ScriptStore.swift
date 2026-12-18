@@ -35,10 +35,26 @@ struct ScriptStore {
         guard folder[.type] as? FileAttributeType == .typeDirectory else { throw Failure.unavailable }
     }
 
+    private var orderKey: String { "scriptOrder." + directory.standardizedFileURL.path }
+
+    func saveOrder(_ files: [ScriptFile]) {
+        UserDefaults.standard.set(files.map { $0.url.lastPathComponent }, forKey: orderKey)
+    }
+
+    private func replaceInOrder(_ url: URL, with target: URL?) {
+        guard var names = UserDefaults.standard.stringArray(forKey: orderKey),
+              let index = names.firstIndex(of: url.lastPathComponent) else { return }
+        names.remove(at: index)
+        if let target { names.insert(target.lastPathComponent, at: index) }
+        UserDefaults.standard.set(names, forKey: orderKey)
+    }
+
     func list() throws -> [ScriptFile] {
         try prepareDirectory()
         let manager = FileManager.default
         let urls = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+        let names = UserDefaults.standard.stringArray(forKey: orderKey) ?? []
+        let ranks = Dictionary(names.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
         return try urls.compactMap { url -> ScriptFile? in
             guard url.pathExtension == "luau" else { return nil }
             let attributes = try manager.attributesOfItem(atPath: url.path)
@@ -46,6 +62,9 @@ struct ScriptStore {
             return ScriptFile(url: url, modified: attributes[.modificationDate] as? Date ?? .distantPast,
                               fileNumber: (attributes[.systemFileNumber] as? NSNumber)?.uint64Value)
         }.sorted {
+            let left = ranks[$0.url.lastPathComponent] ?? Int.max
+            let right = ranks[$1.url.lastPathComponent] ?? Int.max
+            if left != right { return left < right }
             if $0.modified == $1.modified { return $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             return $0.modified > $1.modified
         }
@@ -87,7 +106,9 @@ struct ScriptStore {
     }
 
     func trash(_ file: ScriptFile) throws {
-        try moveToTrash(member(file).url)
+        let url = try member(file).url
+        try moveToTrash(url)
+        replaceInOrder(url, with: nil)
     }
 
     func rename(_ url: URL, to name: String) throws -> URL {
@@ -109,6 +130,7 @@ struct ScriptStore {
                 }
                 throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
             }
+            replaceInOrder(url, with: target)
         }
         return target
     }

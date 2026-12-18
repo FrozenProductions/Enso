@@ -114,7 +114,8 @@ enum WheelScreen: Hashable {
 @Observable
 final class WheelNavigation {
     private(set) var screen: WheelScreen = .main
-    private var files: [ScriptFile] = []
+    private(set) var files: [ScriptFile] = []
+    var reorder: ScriptReorder?
     var isPresented = false
     var focus: WheelOption?
     var showsFocus = false

@@ -120,3 +120,17 @@ private func withStore(_ body: (ScriptStore) throws -> Void) throws {
         }
     }
 }
+
+@Test func customOrderSurvivesEditsAndRename() throws {
+    try withStore { store in
+        defer { UserDefaults.standard.removeObject(forKey: "scriptOrder." + store.directory.standardizedFileURL.path) }
+        _ = try store.create("one", named: "One")
+        let two = try store.create("two", named: "Two")
+        store.saveOrder(try store.list().sorted { $0.name < $1.name })
+        try store.update("edited", at: two, original: "two")
+        _ = try store.rename(two, to: "Renamed")
+        _ = try store.create("three", named: "Three")
+        let reopened = ScriptStore(directory: store.directory)
+        #expect(try reopened.list().map(\.name) == ["One", "Renamed", "Three"])
+    }
+}

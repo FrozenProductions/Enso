@@ -33,7 +33,8 @@ The wheel opens on launch. Click a section to select it, or use the keyboard. En
 | ⌘E | Show or hide the wheel |
 | Tab / ⇧Tab | Move to the next or previous item |
 | Return / Space | Select the focused item |
-| Esc | Return from script actions to the library, or dismiss the wheel elsewhere |
+| ⌘ + drag | Reorder scripts within a page or move them between pages |
+| Esc | Cancel a drag, return from script actions to the library, or dismiss the wheel |
 | ⌘S | Save the current script in the editor |
 | ⌘W | Close the editor window |
 
@@ -43,7 +44,7 @@ In **Settings → General**, you can change the shortcut, position the wheel at 
 
 Choose **Scripts → Create Script** to start writing. The editor supports Luau syntax highlighting, automatic indentation, line wrapping, and relative line numbers.
 
-Press **⌘S** to name and save your script. You’ll find it under **Scripts → View Scripts**, with the most recently modified files first. Select a script to open it, execute it, or move it to the Trash.
+Press **⌘S** to name and save your script. You’ll find it under **Scripts → View Scripts**, with the most recently modified files first by default. Select a script to open it, execute it, or move it to the Trash.
 
 To add existing `.luau` files, choose **Settings → About → Show in Finder** and drop them into the folder that opens.
 
@@ -53,6 +54,12 @@ To add existing `.luau` files, choose **Settings → About → Show in Finder** 
 
 > [!IMPORTANT]
 > **Execute** sends the last saved version of the script. Save your changes first. You can write and manage scripts without an executor.
+
+### Reorder scripts
+
+Hold **⌘** and drag a script to a new position. To move it to the previous or next page, hover over the corresponding arrow for half a second. Once the page changes, release on the arrow or keep dragging to a specific slot. Press **Esc** to cancel.
+
+Enso remembers your custom order and adds new scripts after the ones you’ve arranged.
 
 ## Build from source
 
