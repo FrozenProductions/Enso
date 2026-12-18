@@ -1,4 +1,3 @@
-import Luminare
 import SwiftUI
 
 struct SearchButtonStyle: ButtonStyle {
@@ -17,15 +16,14 @@ struct SearchButtonStyle: ButtonStyle {
         var body: some View {
             let active = isEnabled && isHovered
             let pressed = isEnabled && configuration.isPressed
+            let shape = RoundedRectangle(cornerRadius: EditorPanel.cornerRadius - EditorPanel.inset, style: .circular)
             configuration.label
-                .frame(width: icon ? 28 : nil, height: 30)
+                .frame(width: icon ? 30 : nil, height: 30)
                 .frame(maxWidth: icon ? nil : .infinity)
                 .foregroundStyle(active || pressed ? Color.accentColor : Color.primary)
-                .luminareSurface(isHovering: active, isPressed: pressed, style: .flat)
-                .background(Color.accentColor.opacity(pressed ? 0.30 : active ? 0.16 : 0),
-                            in: RoundedRectangle(cornerRadius: 8))
+                .background(Color.accentColor.opacity(pressed ? 0.30 : active ? 0.16 : 0), in: shape)
                 .opacity(isEnabled ? 1 : 0.4)
-                .contentShape(Rectangle())
+                .contentShape(shape)
                 .onContinuousHover { phase in
                     switch phase {
                     case .active:

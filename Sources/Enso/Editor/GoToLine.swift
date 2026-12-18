@@ -7,9 +7,9 @@ final class GoToLine {
     private let editor: LuauTextView
     private(set) var isVisible = false
     private(set) var focusRequest = 0
-    private(set) var error: String?
+    private(set) var invalidAttempts = 0
     var query = "" {
-        didSet { error = nil }
+        didSet { invalidAttempts = 0 }
     }
 
     init(editor: LuauTextView) {
@@ -37,14 +37,14 @@ final class GoToLine {
         guard parts.count <= 2, let line = positiveNumber(parts[0]),
             let column = positiveNumber(parts.count == 2 ? parts[1] : "1")
         else {
-            error = "Enter a line or line:column"
+            invalidAttempts += 1
             return
         }
 
         let source = editor.string as NSString
         let starts = LineNumberRuler.starts(in: source)
         guard line <= starts.count else {
-            error = "Last line is \(starts.count)"
+            invalidAttempts += 1
             return
         }
         let start = starts[line - 1]
@@ -55,7 +55,7 @@ final class GoToLine {
         guard column - 1 <= end - start,
             let index = text.index(text.startIndex, offsetBy: column - 1, limitedBy: text.endIndex)
         else {
-            error = "Last column is \(text.count + 1)"
+            invalidAttempts += 1
             return
         }
         let caret = NSRange(location: start + index.utf16Offset(in: text), length: 0)

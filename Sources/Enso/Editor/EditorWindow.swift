@@ -41,11 +41,18 @@ final class ScriptWindow: EnsoWindow {
             if goToLine.isVisible { goToLine.close() } else { goToLine.show() }
         } else if goToLine.isVisible, modifiers.isEmpty, event.keyCode == 53 {
             goToLine.close()
+        } else if modifiers == [.command, .option], key == "f" {
+            goToLine.close()
+            search.toggleReplace()
         } else if modifiers == .command, key == "f" {
             goToLine.close()
             if search.isVisible { search.close() } else { search.show() }
         } else if search.isVisible, modifiers.isEmpty, event.keyCode == 53 {
             search.close()
+        } else if search.isVisible, modifiers == .shift, event.keyCode == 36,
+            let field = firstResponder as? NSTextView, field.isFieldEditor, !field.hasMarkedText()
+        {
+            search.move(backward: true)
         } else if search.isVisible, key == "g", modifiers == .command || modifiers == [.command, .shift] {
             search.move(backward: modifiers.contains(.shift))
         } else {
@@ -228,7 +235,6 @@ private struct EditorCard: View {
     let workspace: ScriptWorkspace
     @ObservedObject private var preferences = EditorPreferences.shared
     @State private var notchFrame = CGRect.zero
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var cardShape: AnyShape {
         if #available(macOS 26, *) {
@@ -252,21 +258,7 @@ private struct EditorCard: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .overlay(alignment: .top) {
-                    ZStack {
-                        if workspace.goToLine.isVisible {
-                            GoToLineBar(destination: workspace.goToLine)
-                                .transition(.notchDrop(width: notchFrame.width))
-                        }
-                    }
-                    .animation(reduceMotion || Preferences.shared.duration == 0 ? nil : .easeInOut(duration: 0.38),
-                               value: workspace.goToLine.isVisible)
-                }
-                .overlay(alignment: .topTrailing) {
-                    if workspace.search.isVisible {
-                        EditorSearchBar(search: workspace.search)
-                            .padding(.top, 8)
-                            .padding(.trailing, 16)
-                    }
+                    EditorPanel(workspace: workspace, notchWidth: notchFrame.width)
                 }
         }
         .luminareTint(overridingWith: .blue)

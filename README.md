@@ -36,7 +36,8 @@ The wheel opens on launch. Click a section to select it, or use the keyboard. En
 | ⌘ + drag | Reorder scripts within a page or move them between pages |
 | Esc | Cancel a drag, return from script actions to the library, or dismiss the wheel |
 | ⌘P | Go to a line or line:column (for example, 42:8) |
-| ⌘F | Toggle Find and Replace in the editor |
+| ⌘F | Toggle Find in the editor |
+| ⌥⌘F | Toggle the replacement field in Find |
 | ⌘G / ⇧⌘G | Jump to the next or previous match |
 | ⌘/ | Toggle Luau comments on the current or selected lines |
 | ⇧⌘D | Duplicate lines |
@@ -69,7 +70,9 @@ To add existing `.luau` files, choose **Settings → About → Show in Finder** 
 
 ### Find and replace
 
-Press **⌘F** to open the floating search panel in the editor’s upper-right corner. Select text first to search for it. Matches are case-sensitive. Choose **Replace** to change the current match or **Replace All** to change every match in the script. Leave the replacement empty to delete matches. Press **⌘F** again or **Esc** to close the panel and return to the code.
+Press **⌘F** to open Find beneath the filename. Select text first to search for it. Matches are case-sensitive. In the Find field, press **Return** for the next match or **⇧Return** for the previous one. Press **⌘F** again or **Esc** to return to the code.
+
+Click the chevron or press **⌥⌘F** to show or hide the replacement field. Choose **Replace** to change the current match or **All** to change every match. Leave the replacement empty to delete matches.
 
 ### Reorder scripts
 

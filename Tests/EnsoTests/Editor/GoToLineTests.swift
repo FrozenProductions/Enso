@@ -23,10 +23,13 @@ import Testing
     destination.show()
     for query in ["", "0", "4", "1:0", "2:5", "2:", "1:2:3", "abc", "3:2"] {
         destination.query = query
+        #expect(destination.invalidAttempts == 0)
         destination.submit()
-        #expect(destination.isVisible && destination.error != nil)
+        #expect(destination.isVisible && destination.invalidAttempts == 1)
         #expect(editor.selectedRange() == selection)
     }
+    destination.submit()
+    #expect(destination.invalidAttempts == 2)
     #expect(editor.string == original)
 }
 

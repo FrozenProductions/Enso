@@ -13,20 +13,27 @@ final class EditorSearch {
         didSet { refresh(reveal: true) }
     }
     var replacement = ""
+    private(set) var isReplacing = false
 
     init(editor: LuauTextView) {
         self.editor = editor
     }
 
-    func show() {
-        isVisible = true
+    func show(replacing: Bool = false) {
+        isReplacing = replacing
         focusFind()
+        guard !isVisible else { return }
+        isVisible = true
         let selection = editor.selectedRange()
         if selection.length > 0 {
             query = (editor.string as NSString).substring(with: selection)
         } else {
             refresh(reveal: true)
         }
+    }
+
+    func toggleReplace() {
+        show(replacing: !isVisible || !isReplacing)
     }
 
     func focusFind() {
