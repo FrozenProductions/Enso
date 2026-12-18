@@ -25,6 +25,8 @@ import Testing
     defer { defaults.removePersistentDomain(forName: name) }
     defaults.set(0.42, forKey: "glassDimming")
     let preferences = EditorPreferences(defaults: defaults)
+    #expect(preferences.options.closeAfterSaving)
+    preferences.options.closeAfterSaving = false
     preferences.options.fontSize = 21
     preferences.options.relativeNumbers = true
     preferences.options.wrapLongLines = false
@@ -93,6 +95,7 @@ import Testing
         showLineNumbers: false, relativeNumbers: true, fontSize: 21,
         lineSpacing: 6, syntaxHighlighting: false, tabWidth: 2, insertSpaces: true, autoIndent: false))
     #expect(options.wrapLongLines)
+    #expect(options.closeAfterSaving)
 }
 
 @Test @MainActor func editorWrapOptionScrollsWithoutChangingTextOrUndo() throws {
@@ -160,4 +163,53 @@ import Testing
     #expect(window.isDocumentEdited)
     undo.undo()
     #expect(editor.string == original)
+}
+
+private final class SaveTestWindow: NSWindow {
+    var closeCount = 0
+
+    override func performClose(_ sender: Any?) {
+        closeCount += 1
+    }
+}
+
+@Test @MainActor func closeAfterSavingAppliesToBothSavePaths() async throws {
+    _ = NSApplication.shared
+    let name = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let preferences = EditorPreferences(defaults: defaults)
+    let store = ScriptStore(directory: FileManager.default.temporaryDirectory.appending(component: name))
+    defer {
+        do { try FileManager.default.removeItem(at: store.directory) } catch { Issue.record(error) }
+    }
+    let workspace = ScriptWorkspace(store: store, preferences: preferences)
+    let window = SaveTestWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    defer { window.close() }
+    workspace.window = window
+    window.contentView = workspace.editor
+
+    for enabled in [true, false] {
+        preferences.options.closeAfterSaving = enabled
+        window.closeCount = 0
+        try #require(workspace.open())
+        workspace.editor.insertText("one", replacementRange: workspace.editor.selectedRange())
+        workspace.save()
+        #expect(workspace.naming == .save)
+        workspace.commitName(save: true)
+        // The UI save defers closing until the name popover has dismissed.
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(window.closeCount == (enabled ? 1 : 0))
+        #expect(!workspace.canSave)
+        let url = store.directory.appending(component: workspace.name + ".luau")
+        #expect(try store.read(url) == "one")
+        workspace.editor.insertText("two", replacementRange: NSRange(location: 0, length: 3))
+        workspace.save()
+        #expect(window.closeCount == (enabled ? 2 : 0))
+        #expect(!workspace.canSave)
+        #expect(try store.read(url) == "two")
+    }
 }

@@ -9,8 +9,14 @@ struct EditorOptions: Codable, Equatable {
     var tabWidth = 4.0
     var insertSpaces = false
     var autoIndent = true
-    // Older preference blobs lack this field; absence means wrapping is on.
+    // Missing values in older settings keep both behaviors enabled.
     private(set) var storedWrapLongLines: Bool?
+    private(set) var storedCloseAfterSaving: Bool?
+
+    var closeAfterSaving: Bool {
+        get { storedCloseAfterSaving ?? true }
+        set { storedCloseAfterSaving = newValue ? nil : false }
+    }
 
     var wrapLongLines: Bool {
         get { storedWrapLongLines ?? true }

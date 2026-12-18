@@ -47,10 +47,14 @@ struct EditorSettingsView: View {
             } footer: {
                 EmptyView()
             }
+            LuminareSection {
+                LuminareToggle("Close editor after saving", isOn: $preferences.options.closeAfterSaving)
+                    .help("Close the editor after you press ⌘S or click Save.")
+            }
             SettingsResetButton(
                 title: "Reset Editor Settings",
                 message:
-                    "Restore the default appearance and indentation. Your scripts and General settings will stay the same.",
+                    "Restore all editor settings to their defaults. Your scripts and General settings will stay the same.",
                 action: preferences.reset)
         }
         .luminareSliderLayout(.compact)

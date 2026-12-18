@@ -9,6 +9,7 @@ final class ScriptWorkspace {
     let editor = LuauTextView(frame: .zero)
     let search: EditorSearch
     let store: ScriptStore
+    private let preferences: EditorPreferences
     weak var window: NSWindow?
     private var original = ""
     private var url: URL?
@@ -20,7 +21,8 @@ final class ScriptWorkspace {
     var nameError: String?
     var canSave: Bool { hasUnsavedChanges || url == nil }
 
-    init(store: ScriptStore = ScriptStore()) {
+    init(store: ScriptStore = ScriptStore(), preferences: EditorPreferences = .shared) {
+        self.preferences = preferences
         self.store = store
         search = EditorSearch(editor: editor)
         editor.configure()
@@ -118,7 +120,7 @@ final class ScriptWorkspace {
             }
             self.naming = nil
             // Let SwiftUI dismiss the popover before starting the return morph.
-            DispatchQueue.main.async { [weak self] in self?.window?.performClose(nil) }
+            DispatchQueue.main.async { [weak self] in self?.finishSave() }
         } catch {
             nameError = error.localizedDescription
         }
@@ -132,7 +134,7 @@ final class ScriptWorkspace {
         }
         do {
             try saveEdits()
-            window?.performClose(nil)
+            finishSave()
         } catch {
             if url == nil {
                 beginNaming(.save)
@@ -141,6 +143,14 @@ final class ScriptWorkspace {
                 report(error)
                 beginNaming(.copy)
             }
+        }
+    }
+
+    private func finishSave() {
+        if preferences.options.closeAfterSaving {
+            window?.performClose(nil)
+        } else {
+            focus()
         }
     }
 

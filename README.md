@@ -48,6 +48,8 @@ Choose **Scripts → Create Script** to start writing. The editor supports Luau 
 
 Press **⌘S** to name and save your script. You’ll find it under **Scripts → View Scripts**, with the most recently modified files first by default. Select a script to open it, execute it, or move it to the Trash.
 
+The editor closes by default after you press **⌘S** or click **Save**. To keep editing, turn off **Settings → Editor → Close editor after saving**.
+
 To add existing `.luau` files, choose **Settings → About → Show in Finder** and drop them into the folder that opens.
 
 ```text
