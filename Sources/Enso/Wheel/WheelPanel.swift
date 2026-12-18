@@ -10,7 +10,7 @@ final class WheelPanel: NSPanel {
 
     var isOpen: Bool { isVisible && !isDismissing }
     private var isDismissing = false
-    private var isReturningFromSettings = false
+    private var settingsReturn: Task<Void, Never>?
     private var motion: WheelEntrance {
         WheelEntrance(
             milliseconds: Preferences.shared.duration,
@@ -63,11 +63,17 @@ final class WheelPanel: NSPanel {
     }
 
     func returnAfterClosing(_ settings: NSWindow) {
-        // Keep the wheel steady while AppKit transfers focus away from Settings.
-        isReturningFromSettings = true
-        DispatchQueue.main.async { [weak self, weak settings] in
-            guard let self else { return }
-            self.isReturningFromSettings = false
+        settingsReturn?.cancel()
+        settingsReturn = Task { @MainActor [weak self, weak settings] in
+            // Closing the last regular window makes AppKit deactivate asynchronously.
+            // Taking focus before that completes would immediately dismiss the wheel.
+            if NSApp.activationPolicy() == .accessory && NSApp.isActive {
+                for await _ in NotificationCenter.default.notifications(named: NSApplication.didResignActiveNotification) {
+                    break
+                }
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.settingsReturn = nil
             guard settings?.isVisible != true else { return }
             self.returnFromSettings()
         }
@@ -76,13 +82,11 @@ final class WheelPanel: NSPanel {
     private func returnFromSettings() {
         guard let onSelect, !blocksShortcut else { return }
         guard isVisible else {
-            present(startingAt: .home, animateEntrance: false, onSelect: onSelect)
+            present(startingAt: .home, onSelect: onSelect)
             return
         }
         // Losing focus to Settings may have started a collapse. Keep the existing page and position.
-        if isDismissing || entranceLink != nil {
-            entranceLink?.invalidate()
-            entranceLink = nil
+        if isDismissing {
             isDismissing = false
             ignoresMouseEvents = false
             withTransaction(Transaction(animation: nil)) { navigation.isPresented = true }
@@ -96,9 +100,10 @@ final class WheelPanel: NSPanel {
     }
 
     func present(
-        returning: Bool = false, startingAt start: WheelStartScreen? = nil,
-        animateEntrance: Bool = true, onSelect: @escaping (WheelOption) -> Void
+        returning: Bool = false, startingAt start: WheelStartScreen? = nil, onSelect: @escaping (WheelOption) -> Void
     ) {
+        settingsReturn?.cancel()
+        settingsReturn = nil
         let pointer = NSEvent.mouseLocation
         guard
             let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) })
@@ -113,7 +118,7 @@ final class WheelPanel: NSPanel {
         endDrag(commit: false)
         let previous = navigation
         navigation = WheelNavigation(startingAt: returning ? .home : (start ?? Preferences.shared.wheelStartScreen))
-        let animate = animateEntrance && !returning && motion.duration > 0
+        let animate = !returning && motion.duration > 0
         navigation.isPresented = !animate
         alphaValue = 1
         if returning {
@@ -287,7 +292,7 @@ final class WheelPanel: NSPanel {
 
     override func resignKey() {
         super.resignKey()
-        if !isPinned && !isReturningFromSettings { dismiss() }
+        if !isPinned && settingsReturn == nil { dismiss() }
     }
 
     override func cancelOperation(_ sender: Any?) {
