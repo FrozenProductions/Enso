@@ -2,16 +2,22 @@ import AppKit
 
 final class LineNumberRuler: NSRulerView {
     override var isFlipped: Bool { true }
-    private var lineStarts = [0]
+    private var lineStarts: [Int] { (clientView as? LuauTextView)?.lineStarts ?? [0] }
+    private(set) var matchLines = Set<Int>()
+    var currentMatch: Int? { didSet { needsDisplay = true } }
     private var relative = false
     private var numberFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
 
-    func configure(for editor: NSTextView) {
+    func configure(for editor: LuauTextView) {
         clientView = editor
         NotificationCenter.default.addObserver(
             self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification,
             object: editor)
-        updateLines(editor.string as NSString)
+        linesChanged()
+        if let search = editor.search, !search.matches.isEmpty {
+            setMatches(search.matches)
+            currentMatch = search.matches[search.index].location
+        }
     }
 
     @objc private func selectionChanged() {
@@ -31,24 +37,20 @@ final class LineNumberRuler: NSRulerView {
         if ruleThickness != thickness { ruleThickness = thickness }
     }
 
-    func updateLines(_ source: NSString) {
-        lineStarts = Self.starts(in: source)
-        updateWidth()
-        needsDisplay = true
+    func setMatches(_ matches: [NSRange]) {
+        currentMatch = nil
+        matchLines.removeAll(keepingCapacity: true)
+        let starts = lineStarts
+        for match in matches {
+            let first = Self.currentLine(in: starts, offset: match.location)
+            let last = Self.currentLine(in: starts, offset: max(match.location, NSMaxRange(match) - 1))
+            matchLines.formUnion(first...last)
+        }
     }
 
-    // Store UTF-16 offsets so line starts use the same units as TextKit selections and character ranges.
-    nonisolated static func starts(in source: NSString) -> [Int] {
-        var lineStarts = [0]
-        var cursor = 0
-        while cursor < source.length {
-            var end = 0
-            var contentsEnd = 0
-            source.getLineStart(nil, end: &end, contentsEnd: &contentsEnd, for: NSRange(location: cursor, length: 0))
-            if end > contentsEnd { lineStarts.append(end) }
-            cursor = end
-        }
-        return lineStarts
+    func linesChanged() {
+        updateWidth()
+        needsDisplay = true
     }
 
     // A wrapped continuation has no line number. Find the first logical line
@@ -98,6 +100,8 @@ final class LineNumberRuler: NSRulerView {
         visible.size.width = editor.bounds.width
         let glyphs = layout.glyphRange(forBoundingRect: visible, in: container)
         let first = glyphs.length > 0 ? layout.characterIndexForGlyph(at: glyphs.location) : length
+        let lineStarts = self.lineStarts
+        let activeLine = currentMatch.map { Self.currentLine(in: lineStarts, offset: $0) }
         let current = relative ? Self.currentLine(in: lineStarts, offset: editor.selectedRange().location) : nil
         var attributes: [NSAttributedString.Key: Any] = [
             .font: numberFont,
@@ -120,6 +124,12 @@ final class LineNumberRuler: NSRulerView {
             let label = String(Self.number(at: index, relativeTo: current)) as NSString
             let x = bounds.width - 8 - label.size(withAttributes: attributes).width
             label.draw(at: CGPoint(x: x, y: point.y + 1), withAttributes: attributes)
+            if matchLines.contains(index) {
+                let active = index == activeLine
+                editor.insertionPointColor.withAlphaComponent(active ? 1 : 0.45).setFill()
+                let dot = CGRect(x: 4, y: point.y + (rect.height - 5) / 2, width: 5, height: 5)
+                NSBezierPath(ovalIn: dot).fill()
+            }
         }
     }
 }

@@ -13,7 +13,7 @@ struct EditorPanel: View {
         let isFinding = search.isVisible
         let isVisible = isFinding || workspace.goToLine.isVisible
         let canAnimate = !reduceMotion && Preferences.shared.duration > 0
-        let noMatches = isFinding && !search.query.isEmpty && search.matches.isEmpty
+        let noMatches = isFinding && !search.query.isEmpty && !search.canNavigate
         let invalidAttempts = workspace.goToLine.isVisible ? workspace.goToLine.invalidAttempts : 0
         let hasError = noMatches || invalidAttempts > 0
         let resize: Animation? = canAnimate ? .spring(duration: 0.3, bounce: 0.18) : nil

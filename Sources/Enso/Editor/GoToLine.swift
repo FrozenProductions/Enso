@@ -42,7 +42,7 @@ final class GoToLine {
         }
 
         let source = editor.string as NSString
-        let starts = LineNumberRuler.starts(in: source)
+        let starts = editor.lineStarts
         guard line <= starts.count else {
             invalidAttempts += 1
             return

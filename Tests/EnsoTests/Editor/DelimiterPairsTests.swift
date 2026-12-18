@@ -66,5 +66,14 @@ import Testing
     editor.setSelectedRange(NSRange(location: 3, length: 0))
     try typeKey("'", code: 39)
     #expect(editor.string == "-- '")
+    for prefix in ["--[=[\n", "[[\n", "local x = \"abc\\\n"] {
+        editor.load(prefix)
+        editor.setSelectedRange(NSRange(location: prefix.utf16.count, length: 0))
+        #expect(!editor.handleDelimiter("("))
+    }
+    editor.load("--[[\n]]")
+    editor.setSelectedRange(NSRange(location: editor.string.utf16.count, length: 0))
+    #expect(editor.handleDelimiter("("))
+    #expect(editor.string == "--[[\n]]()")
     withExtendedLifetime(controller) {}
 }

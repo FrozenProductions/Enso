@@ -299,7 +299,11 @@ struct EditorScrollView: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        editor.insertionPointColor = NSColor(accent)
+        let color = NSColor(accent)
+        if editor.insertionPointColor != color {
+            editor.insertionPointColor = color
+            editor.search?.updateAccent()
+        }
         editor.apply(options)
         if scroll.rulersVisible != options.showLineNumbers { scroll.rulersVisible = options.showLineNumbers }
         (scroll.verticalRulerView as? LineNumberRuler)?.apply(options)

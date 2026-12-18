@@ -6,7 +6,16 @@ final class LuauTextView: NSTextView {
     private static let palette = Dictionary(uniqueKeysWithValues: LuauLexer.Token.Kind.allCases.map { ($0, $0.color) })
 
     private var options = EditorOptions()
+    private var highlighting = LuauHighlighting()
+    private var pendingEdit: LuauHighlighting.Edit?
+    var lineStarts: [Int] { highlighting.starts }
+    weak var search: EditorSearch?
     var onEdit: (() -> Void)?
+
+    func lexerCheckpoint(at offset: Int) -> (start: Int, state: LuauLexer.State) {
+        guard options.syntaxHighlighting else { return (0, LuauLexer.State()) }
+        return highlighting.checkpoint(at: offset)
+    }
 
     func load(_ text: String) {
         breakUndoCoalescing()
@@ -19,6 +28,9 @@ final class LuauTextView: NSTextView {
     }
 
     func configure() {
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(recordEdit), name: NSTextStorage.didProcessEditingNotification,
+            object: textStorage)
         isRichText = false
         usesRuler = false
         importsGraphics = false
@@ -96,23 +108,28 @@ final class LuauTextView: NSTextView {
         needsDisplay = true
     }
 
+    @objc private func recordEdit() {
+        guard let storage = textStorage, storage.editedMask.contains(.editedCharacters) else { return }
+        // Multiple storage edits before didChangeText can use different coordinate spaces.
+        let range = pendingEdit == nil ? storage.editedRange : NSRange(location: 0, length: storage.length)
+        pendingEdit = LuauHighlighting.Edit(range: range, delta: (pendingEdit?.delta ?? 0) + storage.changeInLength)
+    }
+
     override func didChangeText() {
         super.didChangeText()
-        highlight()
+        highlight(edit: pendingEdit)
         onEdit?()
     }
 
-    private func highlight() {
-        let source = string as NSString
-        (enclosingScrollView?.verticalRulerView as? LineNumberRuler)?.updateLines(source)
+    private func highlight(edit: LuauHighlighting.Edit? = nil) {
+        pendingEdit = nil
+        guard let storage = textStorage else { return }
+        let update = highlighting.update(storage.mutableString, edit: edit, enabled: options.syntaxHighlighting)
+        (enclosingScrollView?.verticalRulerView as? LineNumberRuler)?.linesChanged()
         // Display-only attributes keep syntax colors out of the undo stack and clipboard.
         guard let layout = layoutManager else { return }
-        layout.removeTemporaryAttribute(
-            .foregroundColor, forCharacterRange: NSRange(location: 0, length: source.length))
-        needsDisplay = true
-        guard options.syntaxHighlighting else { return }
-        var lexer = LuauLexer(string)
-        for token in lexer.scan() {
+        layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: update.range)
+        for token in update.tokens {
             layout.addTemporaryAttribute(
                 .foregroundColor, value: Self.palette[token.kind] ?? NSColor.labelColor, forCharacterRange: token.range)
         }

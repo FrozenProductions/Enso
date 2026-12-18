@@ -5,9 +5,12 @@ import Testing
 
 @Test func relativeNumbersFollowLogicalLines() {
     let source = "a\r\n😀b\n\n" as NSString
-    let starts = LineNumberRuler.starts(in: source)
-    #expect(LineNumberRuler.starts(in: "") == [0])
-    #expect(LineNumberRuler.starts(in: "a\nb") == [0, 2])
+    var lines = LuauHighlighting()
+    #expect(lines.starts == [0])
+    _ = lines.update("a\nb", edit: nil, enabled: false)
+    #expect(lines.starts == [0, 2])
+    _ = lines.update(source, edit: nil, enabled: false)
+    let starts = lines.starts
     #expect(starts == [0, 3, 7, 8])
     #expect(LineNumberRuler.firstLine(in: starts, atOrAfter: 3) == 1)
     #expect(LineNumberRuler.firstLine(in: starts, atOrAfter: 5) == 2)

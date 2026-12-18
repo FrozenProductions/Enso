@@ -22,39 +22,65 @@ struct LuauLexer {
         "xpcall", "game", "script", "workspace", "self",
     ]
 
-    private let source: [UInt16]
-    private var index = 0
-    private var tokens: [Token] = []
-    private var interpolationDepth: [Int] = []
+    struct State: Equatable {
+        enum Continuation: Equatable {
+            case bracket(Token.Kind, Int)
+            case quoted(Unicode.Scalar)
+        }
+        var continuation: Continuation?
+        var interpolationDepth: [Int] = []
+    }
 
-    init(_ text: String) {
-        source = Array(text.utf16)
+    private let source: NSString
+    private let end: Int
+    private var index: Int
+    private var tokens: [Token] = []
+    private(set) var state: State
+
+    init(_ text: String, state: State = State()) {
+        self.init(source: text as NSString, range: NSRange(location: 0, length: text.utf16.count), state: state)
+    }
+
+    init(source: NSString, range: NSRange, state: State = State()) {
+        self.source = source
+        index = range.location
+        end = NSMaxRange(range)
+        self.state = state
     }
 
     mutating func scan() -> [Token] {
-        while index < source.count {
+        let start = index
+        switch state.continuation {
+        case .bracket(let kind, let equals):
+            finishBracket(kind, equals: equals)
+            emit(kind, from: start)
+        case .quoted(let quote):
+            quoted(quote, from: start)
+        case nil: break
+        }
+        while index < end {
             let start = index
             let current = peek()
             index += 1
             if current == "-" && take("-") {
-                if !take("[") || !longBracket() {
-                    while index < source.count && peek() != "\n" && peek() != "\r" { index += 1 }
+                if !take("[") || !longBracket(.comment) {
+                    while index < end && peek() != "\n" && peek() != "\r" { index += 1 }
                 }
                 emit(.comment, from: start)
-            } else if current == "[" && longBracket() {
+            } else if current == "[" && longBracket(.string) {
                 emit(.string, from: start)
             } else if current == "\"" || current == "'" || current == "`" {
                 quoted(current, from: start)
-            } else if current == "}" && interpolationDepth.last == 0 {
-                interpolationDepth.removeLast()
+            } else if current == "}" && state.interpolationDepth.last == 0 {
+                state.interpolationDepth.removeLast()
                 quoted("`", from: start)
             } else if isName(current) {
                 identifier(from: start)
             } else if isDigit(current) || (current == "." && isDigit(peek())) {
                 number(from: start)
-            } else if !interpolationDepth.isEmpty {
-                if current == "{" { interpolationDepth[interpolationDepth.count - 1] += 1 }
-                if current == "}" { interpolationDepth[interpolationDepth.count - 1] -= 1 }
+            } else if !state.interpolationDepth.isEmpty {
+                if current == "{" { state.interpolationDepth[state.interpolationDepth.count - 1] += 1 }
+                if current == "}" { state.interpolationDepth[state.interpolationDepth.count - 1] -= 1 }
             }
         }
         return tokens
@@ -62,10 +88,10 @@ struct LuauLexer {
 
     private mutating func identifier(from start: Int) {
         while isName(peek()) || isDigit(peek()) { index += 1 }
-        let name = String(decoding: source[start..<index], as: UTF16.self)
+        let name = source.substring(with: NSRange(location: start, length: index - start))
         var next = index
-        while next < source.count && (scalar(at: next) == " " || scalar(at: next) == "\t") { next += 1 }
-        let call = next < source.count && scalar(at: next) == "("
+        while next < end && (scalar(at: next) == " " || scalar(at: next) == "\t") { next += 1 }
+        let call = next < end && scalar(at: next) == "("
         if name == "nil" || name == "false" || name == "true" {
             emit(.literal, from: start)
         } else if (name == "type" && call) || Self.builtins.contains(name) {
@@ -113,23 +139,31 @@ struct LuauLexer {
     }
 
     private mutating func quoted(_ quote: Unicode.Scalar, from start: Int) {
-        while index < source.count {
+        state.continuation = nil
+        while index < end {
             let character = peek()
             if character == "\n" || character == "\r" { break }
             index += 1
             if character == "\\" {
-                if index < source.count { index += 1 }
+                if index < end {
+                    let escaped = peek()
+                    index += 1
+                    if escaped == "\r" { _ = take("\n") }
+                    if index == end && (escaped == "\n" || escaped == "\r") {
+                        state.continuation = .quoted(quote)
+                    }
+                }
             } else if character == quote {
                 break
             } else if quote == "`" && character == "{" {
-                interpolationDepth.append(0)
+                state.interpolationDepth.append(0)
                 break
             }
         }
         emit(.string, from: start)
     }
 
-    private mutating func longBracket() -> Bool {
+    private mutating func longBracket(_ kind: Token.Kind) -> Bool {
         let start = index
         while take("=") {}
         let equals = index - start
@@ -137,16 +171,24 @@ struct LuauLexer {
             index = start
             return false
         }
-        while index < source.count {
+        finishBracket(kind, equals: equals)
+        return true
+    }
+
+    private mutating func finishBracket(_ kind: Token.Kind, equals: Int) {
+        state.continuation = .bracket(kind, equals)
+        while index < end {
             if take("]") {
                 let first = index
                 while take("=") {}
-                if index - first == equals && take("]") { break }
+                if index - first == equals && take("]") {
+                    state.continuation = nil
+                    return
+                }
             } else {
                 index += 1
             }
         }
-        return true
     }
 
     private func peek(_ offset: Int = 0) -> Unicode.Scalar {
@@ -154,8 +196,8 @@ struct LuauLexer {
     }
 
     private func scalar(at offset: Int) -> Unicode.Scalar {
-        guard offset < source.count else { return "\0" }
-        return Unicode.Scalar(source[offset]) ?? "\u{FFFD}"
+        guard offset < end else { return "\0" }
+        return Unicode.Scalar(source.character(at: offset)) ?? "\u{FFFD}"
     }
 
     private mutating func take(_ character: Unicode.Scalar) -> Bool {

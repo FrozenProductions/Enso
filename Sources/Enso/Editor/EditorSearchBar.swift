@@ -18,7 +18,7 @@ struct EditorSearchBar: View {
                         .foregroundStyle(.red)
                         .fixedSize()
                         .help(error)
-                } else if !search.query.isEmpty {
+                } else if !search.isPending && !search.query.isEmpty {
                     Text(search.matches.isEmpty ? "No matches" : "\(search.index + 1)/\(search.matches.count)")
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -29,10 +29,10 @@ struct EditorSearchBar: View {
                 }
                 Button("Previous match", systemImage: "arrow.up") { search.move(backward: true) }
                     .help("Previous match (⇧⌘G)")
-                    .disabled(search.matches.isEmpty)
+                    .disabled(!search.canNavigate)
                 Button("Next match", systemImage: "arrow.down") { search.move() }
                     .help("Next match (⌘G)")
-                    .disabled(search.matches.isEmpty)
+                    .disabled(!search.canNavigate)
                 Button {
                     search.toggleReplace()
                 } label: {
@@ -69,12 +69,12 @@ struct EditorSearchBar: View {
                             .padding(.leading, 10)
                         Button("Replace") { search.replace() }
                             .frame(width: 68)
-                            .disabled(search.matches.isEmpty)
+                            .disabled(!search.canNavigate)
                         Button("All") { search.replace(all: true) }
                             .frame(width: 38)
                             .help("Replace all matches")
                             .accessibilityLabel("Replace All")
-                            .disabled(search.matches.isEmpty)
+                            .disabled(!search.canNavigate)
                     }
                     .buttonStyle(SearchButtonStyle(icon: false))
                 }

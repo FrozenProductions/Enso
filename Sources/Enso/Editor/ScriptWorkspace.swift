@@ -30,7 +30,7 @@ final class ScriptWorkspace {
         editor.configure()
         editor.onEdit = { [weak self] in
             guard let self else { return }
-            search.refresh()
+            search.scheduleRefresh()
             setEdited(!editor.string.utf8.elementsEqual(original.utf8))
         }
     }

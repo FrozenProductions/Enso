@@ -25,6 +25,9 @@ final class EditorSearch: NSObject {
     private(set) var patternError: String?
     private(set) var hasSelection = false
     private var scope: NSRange?
+    private var pending: Task<Void, Never>?
+    var isPending: Bool { pending != nil }
+    var canNavigate: Bool { isPending || !matches.isEmpty }
     private var expression: NSRegularExpression?
     private var results: [NSTextCheckingResult] = [] {
         didSet { matches = results.map(\.range) }
@@ -32,6 +35,8 @@ final class EditorSearch: NSObject {
 
     var options = EditorSearchOptions() {
         didSet {
+            if options.matchCase != oldValue.matchCase || options.wholeWord != oldValue.wholeWord
+                || options.regex != oldValue.regex { expression = nil }
             if options.inSelection != oldValue.inSelection {
                 scope = options.inSelection ? editor.selectedRange() : nil
             }
@@ -39,7 +44,10 @@ final class EditorSearch: NSObject {
         }
     }
     var query = "" {
-        didSet { refresh(reveal: true) }
+        didSet {
+            expression = nil
+            scheduleRefresh(reveal: true)
+        }
     }
     var replacement = ""
     private(set) var isReplacing = false
@@ -47,6 +55,7 @@ final class EditorSearch: NSObject {
     init(editor: LuauTextView) {
         self.editor = editor
         super.init()
+        editor.search = self
         NotificationCenter.default.addObserver(
             self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification,
             object: editor)
@@ -87,9 +96,8 @@ final class EditorSearch: NSObject {
         if hasSelection {
             let selected = (editor.string as NSString).substring(with: editor.selectedRange())
             query = options.regex ? NSRegularExpression.escapedPattern(for: selected) : selected
-        } else {
-            refresh(reveal: true)
         }
+        refresh(reveal: true)
     }
 
     func toggleReplace() {
@@ -104,31 +112,52 @@ final class EditorSearch: NSObject {
         guard isVisible else { return }
         isVisible = false
         options.inSelection = false
+        invalidateResults()
+        editor.window?.makeFirstResponder(editor)
+    }
+
+    private func invalidateResults() {
+        pending?.cancel()
+        pending = nil
+        patternError = nil
+        guard !matches.isEmpty else { return }
         clearHighlights()
         results = []
-        editor.window?.makeFirstResponder(editor)
+        index = 0
+        ruler?.setMatches([])
+    }
+
+    func scheduleRefresh(reveal: Bool = false) {
+        guard isVisible else { return }
+        invalidateResults()
+        guard !query.isEmpty else { return }
+        let deadline = ContinuousClock.now + .milliseconds(100)
+        pending = Task { [weak self] in
+            do { try await ContinuousClock().sleep(until: deadline) }
+            catch { return } // A newer query or edit superseded this one.
+            guard !Task.isCancelled else { return }
+            self?.refresh(reveal: reveal)
+        }
     }
 
     func refresh(reveal: Bool = false) {
         guard isVisible else { return }
-        clearHighlights()
-        patternError = nil
-        results = []
-        index = 0
+        invalidateResults()
         guard !query.isEmpty else { return }
         let source = editor.string
         let range = scope ?? NSRange(location: 0, length: source.utf16.count)
         guard range.length > 0 || scope == nil else { return }
         do {
-            let pattern = try options.expression(for: query)
-            expression = pattern
-            results = pattern.matches(in: source, options: .withTransparentBounds, range: range)
+            if expression == nil { expression = try options.expression(for: query) }
+            guard let expression else { return }
+            results = expression.matches(in: source, options: .withTransparentBounds, range: range)
         } catch {
             patternError = error.localizedDescription
             return
         }
         let caret = editor.selectedRange().location
         index = matches.firstIndex { $0.location >= caret } ?? 0
+        ruler?.setMatches(matches)
         for (position, match) in matches.enumerated() {
             highlight(match, current: position == index)
         }
@@ -136,6 +165,7 @@ final class EditorSearch: NSObject {
     }
 
     func move(backward: Bool = false) {
+        if isPending { refresh() }
         guard !matches.isEmpty else { return }
         reveal((index + (backward ? -1 : 1) + matches.count) % matches.count)
     }
@@ -148,6 +178,7 @@ final class EditorSearch: NSObject {
     }
 
     func replace(all: Bool = false) {
+        if isPending { refresh() }
         guard let expression, !matches.isEmpty else { return }
         let source = editor.string
         let original = source as NSString
@@ -167,21 +198,29 @@ final class EditorSearch: NSObject {
         editor.insertText(text, replacementRange: range)
         editor.breakUndoCoalescing()
         editor.undoManager?.setActionName(all ? "Replace All" : "Replace")
+        if isPending { refresh() }
         guard !matches.isEmpty else { return }
         // AppKit can notify observers before it moves the insertion point.
         let end = range.location + text.utf16.count
         reveal(matches.firstIndex { range.length == 0 ? $0.location > end : $0.location >= end } ?? 0)
     }
 
+    private var ruler: LineNumberRuler? { editor.enclosingScrollView?.verticalRulerView as? LineNumberRuler }
+
+    func updateAccent() {
+        if !matches.isEmpty { highlight(matches[index], current: true) }
+    }
+
     private func highlight(_ range: NSRange, current: Bool) {
+        if current { ruler?.currentMatch = range.location }
         guard range.length > 0 else { return }
-        let color = current ? NSColor.systemOrange : NSColor.systemYellow
+        let color: NSColor = current ? editor.insertionPointColor : .labelColor
         editor.layoutManager?.addTemporaryAttribute(
-            .backgroundColor, value: color.withAlphaComponent(current ? 0.65 : 0.28), forCharacterRange: range)
+            .backgroundColor, value: color.withAlphaComponent(current ? 0.40 : 0.15), forCharacterRange: range)
     }
 
     private func clearHighlights() {
         editor.layoutManager?.removeTemporaryAttribute(
-            .backgroundColor, forCharacterRange: NSRange(location: 0, length: editor.string.utf16.count))
+            .backgroundColor, forCharacterRange: NSRange(location: 0, length: editor.textStorage?.length ?? 0))
     }
 }

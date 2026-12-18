@@ -14,7 +14,7 @@ extension LuauTextView {
         let source = string as NSString
         let caret = selection.location
         if selection.length == 0 {
-            let context = delimiterContext(source.substring(to: caret))
+            let context = delimiterContext(in: source, at: caret)
             if caret < source.length, source.substring(with: NSRange(location: caret, length: 1)) == key,
                 Self.pairs.values.contains(key), context == nil || context == key || (context == "[" && key == "]")
             {
@@ -36,12 +36,21 @@ extension LuauTextView {
     }
 
     // A space at the caret belongs to a token only if that string or comment is still open.
-    private func delimiterContext(_ prefix: String) -> String? {
+    private func delimiterContext(in source: NSString, at caret: Int) -> String? {
+        let checkpoint = lexerCheckpoint(at: caret)
+        let prefix = source.substring(with: NSRange(checkpoint.start..<caret))
         if prefix.reversed().prefix(while: { $0 == "\\" }).count % 2 == 1 { return "\\" }
-        var lexer = LuauLexer(prefix + " ")
+        var lexer = LuauLexer(prefix + " ", state: checkpoint.state)
         guard let token = lexer.scan().last, NSMaxRange(token.range) > prefix.utf16.count else { return nil }
         if token.kind == .comment { return "--" }
         guard token.kind == .string else { return nil }
+        if token.range.location == 0 {
+            switch checkpoint.state.continuation {
+            case .bracket: return "["
+            case .quoted(let quote): return String(quote)
+            case nil: break
+            }
+        }
         let start = (prefix as NSString).substring(with: NSRange(location: token.range.location, length: 1))
         return start == "}" ? "`" : start
     }
@@ -55,7 +64,7 @@ extension LuauTextView {
         let range = NSRange(location: caret - 1, length: 2)
         let opening = source.substring(with: NSRange(location: range.location, length: 1))
         guard let closing = Self.pairs[opening], source.substring(with: range) == opening + closing else { return false }
-        guard canOpen(opening, in: delimiterContext(source.substring(to: range.location))) else { return false }
+        guard canOpen(opening, in: delimiterContext(in: source, at: range.location)) else { return false }
         replacePair(range, with: "", selecting: NSRange(location: range.location, length: 0))
         return true
     }

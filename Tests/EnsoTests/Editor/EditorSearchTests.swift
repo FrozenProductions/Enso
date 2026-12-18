@@ -67,6 +67,7 @@ import Testing
     #expect(window.isDocumentEdited)
     let undo = try #require(workspace.editor.undoManager)
     undo.undo()
+    search.refresh()
     #expect(workspace.editor.string == original)
     #expect(search.matches.count == 2)
 }
@@ -185,6 +186,7 @@ import Testing
     search.show()
     search.options = EditorSearchOptions(wholeWord: true, regex: true)
     search.query = #"item(\d+)"#
+    search.refresh()
     #expect(search.matches.count == 3)
     search.move()
     search.replacement = "slot_$1"
@@ -203,12 +205,14 @@ import Testing
     search.query = "ab"
     search.options.regex = true
     search.query = "("
+    search.refresh()
     #expect(search.patternError != nil)
     #expect(search.matches.isEmpty)
     search.replacement = "!"
     search.replace(all: true)
     #expect(workspace.editor.string == "ab ab")
     search.query = "(?=ab)"
+    search.refresh()
     #expect(search.patternError == nil)
     search.replace()
     #expect(workspace.editor.string == "!ab ab")
@@ -232,6 +236,7 @@ import Testing
     search.show()
     search.options.inSelection = true
     search.query = "foo"
+    search.refresh()
     #expect(search.matches.count == 2)
     search.replacement = "foobar"
     search.replace()
@@ -242,6 +247,7 @@ import Testing
     #expect(search.matches.isEmpty)
     let undo = try #require(editor.undoManager)
     undo.undo()
+    search.refresh()
     #expect(search.matches.count == 2)
     search.options.inSelection = false
     #expect(search.matches.count == 4)
@@ -259,6 +265,7 @@ import Testing
     #expect(search.hasSelection)
     search.options = EditorSearchOptions(wholeWord: true, inSelection: true)
     search.query = "cat"
+    search.refresh()
     #expect(search.matches == [NSRange(location: 5, length: 3)])
     search.options.wholeWord = false
     search.query = "cat cat cat"
@@ -281,6 +288,7 @@ import Testing
     search.options.inSelection = true
     editor.insertText("🌙", replacementRange: NSRange(location: 0, length: 1))
     editor.insertText("cat", replacementRange: NSRange(location: 6, length: 1))
+    search.refresh()
     #expect(search.matches == [NSRange(location: 3, length: 3)])
     search.replacement = "dog"
     search.replace(all: true)
