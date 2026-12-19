@@ -58,6 +58,7 @@ struct AppMenu {
         window.command("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))
 
         help = main.section("Help")
+        help.command("Welcome to Enso…", #selector(EnsoDelegate.showWelcome(_:)), target: delegate)
         help.command("Enso Help", #selector(EnsoDelegate.showGuide(_:)), "?", target: delegate)
     }
 

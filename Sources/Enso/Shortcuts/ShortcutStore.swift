@@ -11,7 +11,7 @@ final class ShortcutStore: ObservableObject {
     private var onShortcut: ((Bool) -> Void)?
     private var reference: EventHotKeyRef?
     private var monitor: Any?
-    private let storageKey = "orbitShortcut"
+    static let storageKey = "orbitShortcut"
 
     func installHandler(_ onShortcut: @escaping (Bool) -> Void) -> OSStatus {
         self.onShortcut = onShortcut
@@ -30,7 +30,7 @@ final class ShortcutStore: ObservableObject {
     }
 
     func start() {
-        if let data = UserDefaults.standard.data(forKey: storageKey) {
+        if let data = UserDefaults.standard.data(forKey: Self.storageKey) {
             do {
                 current = try JSONDecoder().decode(Shortcut.self, from: data)
             } catch {
@@ -62,7 +62,7 @@ final class ShortcutStore: ObservableObject {
         current = shortcut
         message = nil
         do {
-            UserDefaults.standard.set(try JSONEncoder().encode(shortcut), forKey: storageKey)
+            UserDefaults.standard.set(try JSONEncoder().encode(shortcut), forKey: Self.storageKey)
         } catch {
             message = "Couldn’t save the shortcut. " + error.localizedDescription
         }

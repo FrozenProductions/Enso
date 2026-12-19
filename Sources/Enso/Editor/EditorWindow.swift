@@ -3,6 +3,7 @@ import SwiftUI
 
 final class ScriptWindow: EnsoWindow {
     var nameButton = CGRect.zero
+    var hostsWelcome = false
     weak var workspace: ScriptWorkspace?
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -96,6 +97,7 @@ final class ScriptWindow: EnsoWindow {
     }
 
     private func isHeaderBackground(_ location: CGPoint) -> Bool {
+        if hostsWelcome { return isHeaderDragLocation(location) }
         guard let contentView else { return false }
         let point = CGPoint(
             x: location.x - EditorCard.inset, y: contentView.bounds.height - location.y - EditorCard.inset)
@@ -269,7 +271,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     }
 }
 
-private struct EditorCard: View {
+struct EditorCard: View {
     static let inset: CGFloat = 10
     static let headerHeight: CGFloat = 32
     let workspace: ScriptWorkspace

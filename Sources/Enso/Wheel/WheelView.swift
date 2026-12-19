@@ -15,7 +15,10 @@ struct WheelView: View {
     var previewOption: WheelOption? = nil
     var onActivate: ((WheelOption) -> Void)? = nil
     var onSectorCross: (() -> Void)? = nil
-    private var hovered: WheelOption? { isInside ? pointerOption : previewOption }
+    private var hovered: WheelOption? {
+        if previewOption != nil, let focus = navigation.visibleFocus { return focus }
+        return isInside ? pointerOption : previewOption
+    }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -67,7 +70,7 @@ struct WheelView: View {
                     }
                 }
                 .allowsHitTesting(false)
-            if onActivate != nil && tooltip == nil && screenTitle == nil {
+            if previewOption == nil && onActivate != nil && tooltip == nil && screenTitle == nil {
                 let executor = Executor.shared
                 Image(systemName: executor.isAttached ? "link.circle.fill" : "link.badge.plus")
                     .font(.system(size: 17 * ratio, weight: .semibold))
@@ -96,7 +99,7 @@ struct WheelView: View {
         // Keep hover coordinates and AppKit click targets stable throughout the animation.
         .contentShape(Rectangle())
         .task(id: navigation.isPresented) {
-            guard onActivate != nil, navigation.isPresented else { return }
+            guard previewOption == nil, onActivate != nil, navigation.isPresented else { return }
             do { try await Executor.shared.monitor() }
             catch is CancellationError { return }
             catch { NSLog("Executor monitoring stopped: %@", error.localizedDescription) }
@@ -108,6 +111,7 @@ struct WheelView: View {
         .onContinuousHover { phase in
             switch phase {
             case .active(let point):
+                if previewOption != nil, point != pointer { navigation.showsFocus = false }
                 let next = option(at: point)
                 if next != pointerOption { notifySectorCross(from: pointer, to: next) }
                 pointer = point
@@ -116,6 +120,10 @@ struct WheelView: View {
                 pointer = nil
                 updateHover(nil, inside: false)
             }
+        }
+        .onChange(of: navigation.visibleFocus) {
+            guard previewOption != nil else { return }
+            updateHover(pointerOption, inside: isInside, screenChanged: true)
         }
         .onChange(of: navigation.reorder?.pointer) { _, offset in
             guard let offset else { return }

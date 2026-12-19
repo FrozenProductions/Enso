@@ -13,6 +13,7 @@ final class ScriptWorkspace {
     private var store: ScriptStore
     private let preferences: EditorPreferences
     weak var window: NSWindow?
+    var onCloseAfterSaving: (() -> Void)?
     private var original = ""
     private var url: URL?
     private var hasChosenName = false
@@ -37,16 +38,16 @@ final class ScriptWorkspace {
         }
     }
 
-    func open(_ file: ScriptFile? = nil, onFailure: ((Error) -> Void)? = nil) -> Bool {
+    func open(_ file: ScriptFile? = nil, draft: String = "", onFailure: ((Error) -> Void)? = nil) -> Bool {
         do {
-            return try openDocument(file, confirm: confirmChanges)
+            return try openDocument(file, draft: draft, confirm: confirmChanges)
         } catch {
             if let onFailure { onFailure(error) } else { report(error) }
             return false
         }
     }
 
-    func openDocument(_ file: ScriptFile?, from source: ScriptStore? = nil, confirm: () -> Bool) throws -> Bool {
+    func openDocument(_ file: ScriptFile?, from source: ScriptStore? = nil, draft: String = "", confirm: () -> Bool) throws -> Bool {
         let store = source ?? library
         if let file {
             let item = try store.member(file)
@@ -65,7 +66,7 @@ final class ScriptWorkspace {
             guard confirm() else { return false }
             let title = try store.availableName()
             url = nil
-            original = ""
+            original = draft
             setTitle(title)
         }
         self.store = store
@@ -157,7 +158,7 @@ final class ScriptWorkspace {
 
     private func finishSave() {
         if preferences.options.closeAfterSaving {
-            window?.performClose(nil)
+            if let onCloseAfterSaving { onCloseAfterSaving() } else { window?.performClose(nil) }
         } else {
             focus()
         }

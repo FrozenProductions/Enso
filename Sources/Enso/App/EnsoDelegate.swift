@@ -6,6 +6,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
     private lazy var panel = WheelPanel()
     private var editorWindow: EditorWindow?
     private lazy var settingsWindow = SettingsWindow()
+    private var welcome: WelcomeWindow?
     private var activation = ShortcutActivation()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -32,8 +33,13 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
         }
 
         let shortcuts = ShortcutStore.shared
+        var needsWelcome = WelcomeWindow.needsWelcome()
+        #if DEBUG
+        if CommandLine.arguments.contains("--force-onboarding") { needsWelcome = true }
+        #endif
         shortcuts.start()
-        if handlerStatus != noErr || shortcuts.message != nil {
+        // The welcome recorder shows registration conflicts inline.
+        if handlerStatus != noErr || (!needsWelcome && shortcuts.message != nil) {
             let alert = NSAlert()
             alert.messageText = "Enso couldn’t register " + shortcuts.current.label
             alert.informativeText = "Quit any older copy of Enso and retry, or choose another shortcut in Settings."
@@ -42,6 +48,10 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
             if alert.runModal() == .alertFirstButtonReturn {
                 shortcuts.apply(shortcuts.current)
             }
+        }
+        if needsWelcome {
+            showWelcome(nil)
+            return
         }
         if !Preferences.shared.startHidden, !panel.isVisible { show() }
     }
@@ -59,6 +69,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         panel.orderOut(nil)
+        if welcome?.tour.workspace.confirmChanges() == false { return .terminateCancel }
         return editorWindow?.canQuit() == false ? .terminateCancel : .terminateNow
     }
 
@@ -89,6 +100,20 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
         picker.resolvesAliases = true
         guard picker.runModal() == .OK, let url = picker.url else { return }
         editor.presentFromMenu(url)
+    }
+
+    @objc func showWelcome(_ sender: Any?) {
+        if panel.isOpen { panel.dismiss() }
+        if welcome == nil {
+            welcome = WelcomeWindow { [weak self] exit in
+                guard let self, let window = welcome?.window else { return }
+                welcome = nil
+                if exit == .wheel {
+                    panel.returnAfterClosing(window) { [weak self] option in self?.select(option) }
+                }
+            }
+        }
+        welcome?.present()
     }
 
     @objc func showGuide(_ sender: Any?) {
@@ -197,7 +222,13 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
         let blocked = panel.blocksShortcut || NSApp.modalWindow != nil
         switch activation.handle(pressed: pressed, recording: shortcuts.recording, blocked: blocked) {
         case .toggle:
-            if panel.isOpen { panel.dismiss() } else { show() }
+            if let welcome, welcome.window.isKeyWindow {
+                welcome.tour.handleShortcut()
+            } else if panel.isOpen {
+                panel.dismiss()
+            } else {
+                show()
+            }
         case .stopRecording:
             shortcuts.stopRecording()
         case .none:

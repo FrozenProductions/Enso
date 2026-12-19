@@ -1,7 +1,7 @@
 import AppKit
 import Luminare
 
-// Only the editor and Settings participate. The wheel and morph overlays are panels.
+// Track the editor, Settings and welcome window. The wheel and morph overlays are panels.
 @MainActor
 class EnsoWindow: LuminareStyledWindow {
     private static let openWindows = NSHashTable<EnsoWindow>.weakObjects()

@@ -2,13 +2,28 @@ import Luminare
 import SwiftUI
 
 @MainActor
-final class SettingsStyledWindow: EnsoWindow {
-    override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown, isHeaderDragLocation(event.locationInWindow) {
-            performDrag(with: event)
-            return
-        }
-        super.sendEvent(event)
+extension EnsoWindow {
+    func host(_ content: some View, title: String) {
+        self.isRestorable = false
+        self.title = title
+        self.titleVisibility = .hidden
+        self.titlebarAppearsTransparent = true
+        self.isOpaque = false
+        self.backgroundColor = .clear
+        // AppKit’s automatic drag-region scan can assert with hosted Settings content.
+        self.isMovableByWindowBackground = false
+        // Keep Luminare’s native title-bar buttons above the SwiftUI hosting view.
+        let container = NSViewController()
+        container.view = NSView(frame: NSRect(origin: .zero, size: self.frame.size))
+        let host = NSHostingController(rootView: content)
+        host.sizingOptions = []
+        host.safeAreaRegions = []
+        container.addChild(host)
+        host.view.frame = container.view.bounds
+        host.view.autoresizingMask = [.width, .height]
+        container.view.addSubview(host.view)
+        self.contentViewController = container
+        self.titleBarButtonConfiguration = .default
     }
 
     func isHeaderDragLocation(_ location: NSPoint) -> Bool {
@@ -27,6 +42,17 @@ final class SettingsStyledWindow: EnsoWindow {
 }
 
 @MainActor
+final class SettingsStyledWindow: EnsoWindow {
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, isHeaderDragLocation(event.locationInWindow) {
+            performDrag(with: event)
+            return
+        }
+        super.sendEvent(event)
+    }
+}
+
+@MainActor
 final class SettingsWindow: NSObject, NSWindowDelegate {
     let window: EnsoWindow
     private weak var wheel: WheelPanel?
@@ -38,26 +64,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 712, height: 620),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false
         )
-        window.isRestorable = false
-        window.title = "Enso Settings"
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        // AppKit’s automatic drag-region scan can assert with hosted Settings content.
-        window.isMovableByWindowBackground = false
-        // Keep Luminare’s native title-bar buttons above the SwiftUI hosting view.
-        let container = NSViewController()
-        container.view = NSView(frame: NSRect(origin: .zero, size: window.frame.size))
-        let settings = NSHostingController(rootView: SettingsView(preferences: preferences))
-        settings.sizingOptions = []
-        settings.safeAreaRegions = []
-        container.addChild(settings)
-        settings.view.frame = container.view.bounds
-        settings.view.autoresizingMask = [.width, .height]
-        container.view.addSubview(settings.view)
-        window.contentViewController = container
-        window.titleBarButtonConfiguration = .default
+        window.host(SettingsView(preferences: preferences), title: "Enso Settings")
         window.contentMinSize = NSSize(width: 660, height: 440)
         window.setContentSize(NSSize(width: 712, height: 620))
         window.isReleasedWhenClosed = false

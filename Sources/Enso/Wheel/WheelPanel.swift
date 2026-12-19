@@ -10,7 +10,7 @@ final class WheelPanel: NSPanel {
 
     var isOpen: Bool { isVisible && !isDismissing }
     private var isDismissing = false
-    private var settingsReturn: Task<Void, Never>?
+    private var pendingReturn: Task<Void, Never>?
     private var motion: WheelEntrance {
         WheelEntrance(
             milliseconds: Preferences.shared.duration,
@@ -62,9 +62,10 @@ final class WheelPanel: NSPanel {
         if let contentView { contentView.updateTrackingAreas() }
     }
 
-    func returnAfterClosing(_ settings: NSWindow) {
-        settingsReturn?.cancel()
-        settingsReturn = Task { @MainActor [weak self, weak settings] in
+    func returnAfterClosing(_ window: NSWindow, onSelect: ((WheelOption) -> Void)? = nil) {
+        if let onSelect { self.onSelect = onSelect }
+        pendingReturn?.cancel()
+        pendingReturn = Task { @MainActor [weak self, weak window] in
             // Closing the last regular window makes AppKit deactivate asynchronously.
             // Taking focus before that completes would immediately dismiss the wheel.
             if NSApp.activationPolicy() == .accessory && NSApp.isActive {
@@ -73,13 +74,13 @@ final class WheelPanel: NSPanel {
                 }
             }
             guard !Task.isCancelled, let self else { return }
-            self.settingsReturn = nil
-            guard settings?.isVisible != true else { return }
-            self.returnFromSettings()
+            self.pendingReturn = nil
+            guard window?.isVisible != true else { return }
+            self.restoreHomeWheel()
         }
     }
 
-    private func returnFromSettings() {
+    private func restoreHomeWheel() {
         guard let onSelect, !blocksShortcut else { return }
         guard isVisible else {
             present(startingAt: .home, onSelect: onSelect)
@@ -102,8 +103,8 @@ final class WheelPanel: NSPanel {
     func present(
         returning: Bool = false, startingAt start: WheelStartScreen? = nil, onSelect: @escaping (WheelOption) -> Void
     ) {
-        settingsReturn?.cancel()
-        settingsReturn = nil
+        pendingReturn?.cancel()
+        pendingReturn = nil
         let pointer = NSEvent.mouseLocation
         guard
             let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) })
@@ -292,7 +293,7 @@ final class WheelPanel: NSPanel {
 
     override func resignKey() {
         super.resignKey()
-        if !isPinned && settingsReturn == nil { dismiss() }
+        if !isPinned && pendingReturn == nil { dismiss() }
     }
 
     override func cancelOperation(_ sender: Any?) {

@@ -8,6 +8,11 @@ struct Shortcut: Codable, Equatable {
 
     static let standard = Shortcut(code: UInt32(kVK_ANSI_E), modifiers: UInt32(cmdKey), label: "⌘ E")
 
+    static let modifierKeys: [(NSEvent.ModifierFlags, Int, String)] = [
+        (.control, controlKey, "⌃"), (.option, optionKey, "⌥"),
+        (.shift, shiftKey, "⇧"), (.command, cmdKey, "⌘"),
+    ]
+
     static func capture(_ event: NSEvent) -> Shortcut? {
         let flags = event.modifierFlags
         guard !flags.intersection([.command, .option, .control]).isEmpty,
@@ -16,13 +21,9 @@ struct Shortcut: Codable, Equatable {
             character.isLetter || character.isNumber || character == " "
         else { return nil }
 
-        let keys: [(NSEvent.ModifierFlags, Int, String)] = [
-            (.control, controlKey, "⌃"), (.option, optionKey, "⌥"),
-            (.shift, shiftKey, "⇧"), (.command, cmdKey, "⌘"),
-        ]
         var mask: UInt32 = 0
         var label = ""
-        for (flag, bit, symbol) in keys where flags.contains(flag) {
+        for (flag, bit, symbol) in modifierKeys where flags.contains(flag) {
             mask |= UInt32(bit)
             label += symbol
         }

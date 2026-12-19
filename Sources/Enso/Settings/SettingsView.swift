@@ -116,7 +116,7 @@ struct SettingsView: View {
                 LoginItemRow(login: login)
                 LuminareToggle("Start hidden", isOn: $preferences.startHidden)
                     .help("Start Enso without showing the wheel. Press \(shortcuts.current.label) to open it.")
-                shortcutRow
+                ShortcutRow()
                 LuminareCompose("Open wheel to") {
                     CapsuleSelector(selection: $preferences.wheelStartScreen, options: [.home, .scriptList]) {
                         $0 == .home ? "Home" : "Script list"
@@ -166,8 +166,12 @@ struct SettingsView: View {
         .luminareSliderLayout(.compact)
         .luminareFormSpacing(12)
     }
+}
 
-    private var shortcutRow: some View {
+struct ShortcutRow: View {
+    @ObservedObject private var shortcuts = ShortcutStore.shared
+
+    var body: some View {
         let hint = shortcuts.message ?? (shortcuts.recording ? "Press Esc to cancel" : "Keyboard shortcut")
         return LuminareCompose {
             Button {

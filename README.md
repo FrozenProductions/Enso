@@ -14,7 +14,9 @@ The prebuilt app runs on Apple silicon Macs with macOS 14 or newer.
 
 1. Download [Enso-macOS-arm64.zip](https://github.com/FrozenProductions/Enso/releases/latest/download/Enso-macOS-arm64.zip) from the [latest release](https://github.com/FrozenProductions/Enso/releases/latest).
 2. Unzip the archive and drag `Enso.app` into **Applications**.
-3. Open **Enso** to bring up the wheel.
+3. Open **Enso** to choose your shortcut and practice using the wheel.
+
+The optional tour shows how to select **Scripts → Create Script** and edit a sample greeting. Saving creates a real `.luau` file in your library. Finishing the tour opens the main wheel. Choose **Scripts → View Scripts** to find your file. You can replay the tour from **Help → Welcome to Enso…** while Settings or the editor is open.
 
 The app is ad hoc signed and hasn’t been notarized by Apple. macOS may block it on first launch.
 
@@ -26,7 +28,7 @@ If your copy predates the updater, install the first update-enabled release manu
 
 ## Using the wheel
 
-The wheel opens on launch by default. Click a section to select it, or use the keyboard. Enso keeps running in the background when you dismiss the wheel. It appears in the Dock and the **⌘Tab** app switcher while Settings or the editor is open, including when minimized.
+After the tour, the wheel opens on launch by default. Click a section to select it, or use the keyboard. Enso keeps running in the background when you dismiss the wheel. It appears in the Dock and the **⌘Tab** app switcher while Settings or the editor is open, including when minimized.
 
 | Shortcut | Action |
 | --- | --- |
@@ -108,6 +110,8 @@ make run
 ```
 
 `make run` builds and opens `Enso.app`. Use `make build` to create the app bundle without launching it.
+
+Run `make run ONBOARDING=1` to build in debug mode and show the welcome tour even if you’ve already completed it.
 
 ## Tests
 
