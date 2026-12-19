@@ -10,6 +10,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
     private var activation = ShortcutActivation()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        LegacyPreferences.migrate()
         NSApp.appearance = Preferences.shared.theme.appearance
         NSApp.setActivationPolicy(.accessory)
         AppUpdater.shared.start()
@@ -23,7 +24,8 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
         if CommandLine.arguments.contains("--replace-running"),
             let identifier = Bundle.main.bundleIdentifier
         {
-            let previous = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+            let previous = [identifier, LegacyPreferences.bundleID]
+                .flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }
                 .filter { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }
             for app in previous { app.terminate() }
             for _ in 0..<40 {

@@ -6,7 +6,7 @@
     <key>CFBundleName</key><string>Enso</string>
     <key>CFBundleDisplayName</key><string>Enso</string>
     <key>CFBundleIconFile</key><string>Enso.icns</string>
-    <key>CFBundleIdentifier</key><string>local.newui.Orbit</string>
+    <key>CFBundleIdentifier</key><string>frozenproductions.enso</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleVersion</key><string>1.4</string>
     <key>CFBundleShortVersionString</key><string>1.4</string>

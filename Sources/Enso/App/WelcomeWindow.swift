@@ -3,7 +3,13 @@ import SwiftUI
 
 @MainActor
 final class WelcomeWindow: NSObject, NSWindowDelegate {
+    // Debug and installed builds share the same bundle identifier and defaults.
+    #if DEBUG
+    private static let completionKey = "hasCompletedDebugWelcome"
+    #else
     private static let completionKey = "hasCompletedWelcome"
+    #endif
+
     let window: ScriptWindow
     let tour: WelcomeTour
     private let defaults: UserDefaults

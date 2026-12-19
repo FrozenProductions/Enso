@@ -4,6 +4,18 @@ import Testing
 
 @testable import Enso
 
+#if DEBUG
+@Test @MainActor func debugTourLeavesReleaseOnboardingPending() throws {
+    _ = NSApplication.shared
+    try withTemporaryDefaults { defaults in
+        let welcome = WelcomeWindow(defaults: defaults) { _ in }
+        welcome.finish()
+        #expect(!WelcomeWindow.needsWelcome(in: defaults))
+        #expect(!defaults.bool(forKey: "hasCompletedWelcome"))
+    }
+}
+#endif
+
 @Test @MainActor func closingWelcomeDismissesItWithoutOpeningTheWheel() throws {
     _ = NSApplication.shared
     try withTemporaryDefaults { defaults in
@@ -86,5 +98,29 @@ import Testing
             welcome.finish()
             #expect(exit == .wheel)
         }
+    }
+}
+
+@Test @MainActor func legacyPreferencesKeepSettingsButLeaveOnboardingPending() throws {
+    try withTemporaryDefaults { defaults in
+        let legacy = "EnsoTests." + UUID().uuidString
+        defer { defaults.removePersistentDomain(forName: legacy) }
+        let shortcut = try JSONEncoder().encode(Shortcut.standard)
+        defaults.setPersistentDomain([
+            "hasCompletedWelcome": true, "hasCompletedDebugWelcome": true,
+            "startHidden": true, "wheelSize": 280, ShortcutStore.storageKey: shortcut,
+            "scriptOrder.test": ["Second.luau", "First.luau"]
+        ], forName: legacy)
+        defaults.set(400, forKey: "wheelSize")
+        LegacyPreferences.migrate(in: defaults, from: legacy)
+        #expect(WelcomeWindow.needsWelcome(in: defaults))
+        #expect(defaults.object(forKey: "hasCompletedWelcome") == nil)
+        #expect(defaults.data(forKey: ShortcutStore.storageKey) == shortcut)
+        #expect(defaults.bool(forKey: "startHidden"))
+        #expect(defaults.integer(forKey: "wheelSize") == 400)
+        #expect(defaults.stringArray(forKey: "scriptOrder.test") == ["Second.luau", "First.luau"])
+        defaults.removeObject(forKey: "startHidden")
+        LegacyPreferences.migrate(in: defaults, from: legacy)
+        #expect(!defaults.bool(forKey: "startHidden"))
     }
 }

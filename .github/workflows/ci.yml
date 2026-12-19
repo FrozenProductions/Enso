@@ -1,6 +1,12 @@
 name: CI and release
 
 on:
+  workflow_dispatch:
+    inputs:
+      replace_assets:
+        description: Replace the selected release tag's signed downloads
+        type: boolean
+        default: false
   push:
     paths:
       - '**/*.swift'
@@ -10,7 +16,7 @@ permissions:
 
 jobs:
   commits:
-    if: "!github.event.deleted && (github.ref_type == 'branch' || github.event.created)"
+    if: "!github.event.deleted && (github.ref_type == 'branch' || github.event.created || inputs.replace_assets)"
     runs-on: ubuntu-latest
     outputs:
       revisions: ${{ steps.select.outputs.revisions }}
@@ -19,7 +25,7 @@ jobs:
         name: Select pushed commits or the tagged revision
         run: |
           revisions=$(jq -c '
-            if (.ref | startswith("refs/tags/")) then [.after]
+            if env.GITHUB_REF_TYPE == "tag" then [env.GITHUB_SHA]
             else ([.commits[]?.id] + [.after] | unique)
             end
           ' "$GITHUB_EVENT_PATH")
@@ -43,7 +49,7 @@ jobs:
         run: swift test --force-resolved-versions
 
   release:
-    if: github.ref_type == 'tag' && github.event.created
+    if: github.ref_type == 'tag' && (github.event.created || inputs.replace_assets)
     needs: test
     runs-on: macos-26
     permissions:
@@ -78,10 +84,14 @@ jobs:
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
+          # Sparkle adds the new bundle ID and signs both IDs in the same feed.
+          cp Scripts/appcast-template.xml dist/appcast.xml
           printf '%s' "${SPARKLE_PRIVATE_KEY:?Missing Sparkle signing key}" | \
             .build/artifacts/sparkle/Sparkle/bin/generate_appcast --ed-key-file - \
               --download-url-prefix "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/" \
               --embed-release-notes dist
+          grep -Fq '<sparkle:bundleIdentifier>local.newui.Orbit</sparkle:bundleIdentifier>' dist/appcast.xml
+          grep -Fq '<sparkle:bundleIdentifier>frozenproductions.enso</sparkle:bundleIdentifier>' dist/appcast.xml
           grep -q 'sparkle:edSignature=' dist/appcast.xml
           grep -q 'sparkle-signatures:' dist/appcast.xml
           grep -q '<description' dist/appcast.xml
@@ -90,5 +100,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+            gh release upload "$GITHUB_REF_NAME" dist/Enso-macOS-arm64.zip dist/appcast.xml --clobber
+            exit 0
+          fi
           gh release create --verify-tag --notes-file dist/Enso-macOS-arm64.md \
             "$GITHUB_REF_NAME" dist/Enso-macOS-arm64.zip dist/appcast.xml

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+    <channel>
+        <title>Enso</title>
+        <sparkle:bundleIdentifier>local.newui.Orbit</sparkle:bundleIdentifier>
+    </channel>
+</rss>
