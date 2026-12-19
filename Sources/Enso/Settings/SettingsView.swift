@@ -168,7 +168,7 @@ struct SettingsView: View {
     }
 }
 
-struct ShortcutRow: View {
+private struct ShortcutRow: View {
     @ObservedObject private var shortcuts = ShortcutStore.shared
 
     var body: some View {
