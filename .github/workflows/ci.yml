@@ -46,7 +46,8 @@ jobs:
       - name: Run non-graphical tests
         env:
           ENSO_WINDOW_TESTS: '0'
-        run: swift test --force-resolved-versions
+        # AppKit focus and debounce tests share the application's main run loop.
+        run: swift test --force-resolved-versions --no-parallel
 
   release:
     if: github.ref_type == 'tag' && (github.event.created || inputs.replace_assets)
