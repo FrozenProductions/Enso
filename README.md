@@ -16,7 +16,18 @@ Enso is a radial launcher and Luau editor for macOS. Press **⌘E** (the default
 2. Open **Enso**. Keep **⌘E** or choose another shortcut.
 3. Finish the tour or choose **Skip tour** to open the home wheel. If you save the sample script, it stays in your library.
 
-Enso is ad hoc signed and hasn’t been notarized by Apple. macOS may block the first launch.
+Enso is ad hoc signed and hasn’t been notarized by Apple. macOS may block the first launch. To allow it:
+
+1. In **Finder**, Control-click **Enso.app** and choose **Open**, then confirm **Open** in the dialog. You only need to do this once.
+2. If macOS just says the app can’t be opened, open **System Settings → Privacy & Security**, scroll to the message about Enso, and choose **Open Anyway**.
+
+If Enso still won’t open, the downloaded copy is probably quarantined. Remove the quarantine flag in Terminal and open the app again:
+
+```sh
+xattr -d com.apple.quarantine /Applications/Enso.app
+```
+
+Use your own path if you installed Enso somewhere else.
 
 ## Write your first script
 
@@ -64,6 +75,8 @@ Automatic update checks are on by default. To enable **Automatically install upd
 **A script is missing.** Put the actual file directly in the library. Enso skips hidden files, symbolic links, subfolders, and extensions other than lowercase `.luau`. Reopen **View Scripts** to refresh the list.
 
 **The file changed on disk.** Choose **Save a Copy…** with a different name to preserve your edits. Compare the two files before replacing either one.
+
+**macOS won’t open Enso the first time.** Control-click **Enso.app** in Finder and choose **Open**, or allow it from **System Settings → Privacy & Security → Open Anyway**. If neither works, clear the quarantine flag with `xattr -d com.apple.quarantine /Applications/Enso.app` (use your own path if Enso lives elsewhere) and launch it again.
 
 **Enso doesn’t launch at login.** In **Settings → General**, check for **Approve Enso in Login Items…**. If **Start hidden** is on, press your shortcut to show the wheel.
 
