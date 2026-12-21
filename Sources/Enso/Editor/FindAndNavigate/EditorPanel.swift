@@ -46,25 +46,26 @@ struct EditorPanel: View {
                 .padding(.top, NotchDrop.gap)
                 .transition(.notchDrop(width: notchWidth))
             }
-            if let deadline = workspace.savedNoticeDeadline {
-                Label("Saved", systemImage: "checkmark")
+            if let notice = workspace.notice {
+                Label(notice.message, systemImage: notice.isFailure ? "exclamationmark.triangle" : "checkmark")
+                    .multilineTextAlignment(.center)
                     .font(.callout.weight(.medium))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
                     .padding(.top, NotchDrop.gap)
                     .transition(.notchDrop(width: notchWidth))
                     .allowsHitTesting(false)
-                    .task(id: deadline) {
-                        do { try await Task.sleep(until: deadline, clock: .continuous) }
+                    .task(id: notice.deadline) {
+                        do { try await Task.sleep(until: notice.deadline, clock: .continuous) }
                         catch { return }
-                        if workspace.savedNoticeDeadline == deadline {
-                            workspace.savedNoticeDeadline = nil
+                        if workspace.notice?.deadline == notice.deadline {
+                            workspace.notice = nil
                         }
                     }
             }
         }
         .animation(drop, value: isVisible)
-        .animation(drop, value: workspace.savedNoticeDeadline != nil)
+        .animation(drop, value: workspace.notice != nil)
         .animation(resize, value: isFinding)
         .animation(resize, value: search.isReplacing)
         .keyframeAnimator(initialValue: CGFloat.zero, trigger: noMatches ? 1 : invalidAttempts) { content, offset in

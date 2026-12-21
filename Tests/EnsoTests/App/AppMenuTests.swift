@@ -15,6 +15,9 @@ import Testing
     let file = try #require(menu.item(withTitle: "File")?.submenu)
     let edit = try #require(menu.item(withTitle: "Edit")?.submenu)
     let save = try #require(file.item(withTitle: "Save"))
+    let execute = try #require(file.item(withTitle: "Execute Script"))
+    #expect(execute.keyEquivalent == "\r")
+    #expect(execute.keyEquivalentModifierMask == .command)
     let copy = try #require(file.item(withTitle: "Save a Copy…"))
     let next = try #require(edit.item(withTitle: "Find Next"))
     #expect(copy.keyEquivalent == "S")
@@ -24,6 +27,7 @@ import Testing
     let window = try #require(workspace.window as? ScriptWindow)
     defer { window.close() }
     #expect(window.validateMenuItem(save))
+    #expect(window.validateMenuItem(execute))
     #expect(!window.validateMenuItem(next))
     workspace.editor.load("abc abc")
     workspace.search.show()
@@ -36,6 +40,7 @@ import Testing
     #expect(NSApp.sendAction(copyAction, to: window, from: copy))
     #expect(workspace.naming == .copy)
     #expect(!window.validateMenuItem(save))
+    #expect(!window.validateMenuItem(execute))
     // Keep the window delegate alive until deferred window.close().
     withExtendedLifetime(controller) {}
 }

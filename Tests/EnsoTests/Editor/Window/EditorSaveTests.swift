@@ -38,9 +38,9 @@ private final class SaveTestWindow: NSWindow {
                     DispatchQueue.main.async { continuation.resume() }
                 }
                 #expect(window.closeCount == (enabled ? 1 : 0))
-                #expect((workspace.savedNoticeDeadline != nil) == !enabled)
+                #expect((workspace.notice?.deadline != nil) == !enabled)
                 if !enabled { #expect(window.firstResponder === workspace.editor) }
-                let firstDeadline = workspace.savedNoticeDeadline
+                let firstDeadline = workspace.notice?.deadline
                 #expect(!workspace.canSave)
                 let url = store.directory.appending(component: workspace.name + ".luau")
                 #expect(try store.read(url) == "one")
@@ -50,7 +50,7 @@ private final class SaveTestWindow: NSWindow {
                 #expect(window.closeCount == (enabled ? 2 : 0))
                 if !enabled {
                     #expect(window.firstResponder === workspace.editor)
-                    #expect(workspace.savedNoticeDeadline != firstDeadline)
+                    #expect(workspace.notice?.deadline != firstDeadline)
                 }
                 #expect(!workspace.canSave)
                 #expect(try store.read(url) == "two")

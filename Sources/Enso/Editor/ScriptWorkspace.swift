@@ -16,7 +16,7 @@ final class ScriptWorkspace {
     private(set) var isBusy = false
     private var editRevision = 0
     let preferences: EditorPreferences
-    var savedNoticeDeadline: ContinuousClock.Instant?
+    var notice: EditorNotice?
     weak var window: NSWindow?
     var onCloseAfterSaving: (() -> Void)?
     /// The baseline for detecting edits and checking for changes on disk. A new
@@ -93,7 +93,7 @@ final class ScriptWorkspace {
             setTitle(title)
         }
         self.store = store
-        savedNoticeDeadline = nil
+        notice = nil
         naming = nil
         hasChosenName = file != nil
         search.close()
@@ -165,6 +165,38 @@ final class ScriptWorkspace {
         }
     }
 
+    var canExecute: Bool { !isBusy && naming == nil && editor.isEditable }
+
+    func execute(
+        confirm: (_ name: String, _ needsName: Bool) async -> ExecutionPrompt.Choice,
+        send: (String) async throws -> Void
+    ) async {
+        guard canExecute else { return }
+        isBusy = true
+        defer { isBusy = false }
+        notice = nil
+        let choice = canSave ? await confirm(name, url == nil) : .skipSave
+        let script = editor.string
+        switch choice {
+        case .cancel: return
+        case .skipSave: break
+        case .save(let newName):
+            do {
+                // Save this snapshot without invoking the normal close-after-saving behavior.
+                try await saveEdits(as: newName)
+            } catch {
+                notice = EditorNotice(.failure("Couldn’t save. " + error.localizedDescription))
+                return
+            }
+        }
+        do {
+            try await send(script)
+            notice = EditorNotice(.sent)
+        } catch {
+            notice = EditorNotice(.failure(error.localizedDescription))
+        }
+    }
+
     func requestSave() {
         guard !isBusy, naming == nil, canSave else { return }
         if hasChosenName {
@@ -203,7 +235,7 @@ final class ScriptWorkspace {
             if let onCloseAfterSaving { onCloseAfterSaving() } else { window?.performClose(nil) }
         } else {
             window?.makeFirstResponder(editor)
-            savedNoticeDeadline = .now + .milliseconds(1500)
+            notice = EditorNotice(.saved)
         }
     }
 

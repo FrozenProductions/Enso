@@ -14,6 +14,8 @@ final class ScriptWindow: EnsoWindow {
 
     override func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
+        case #selector(executeScript(_:)):
+            return canExecute
         case #selector(saveScript(_:)):
             return workspace?.canSave == true && workspace?.naming == nil
         case #selector(findNext(_:)), #selector(findPrevious(_:)):
@@ -28,6 +30,19 @@ final class ScriptWindow: EnsoWindow {
             return true
         default:
             return super.validateMenuItem(item)
+        }
+    }
+
+    private var canExecute: Bool {
+        !hostsWelcome && attachedSheet == nil && workspace?.canExecute == true
+    }
+
+    @objc func executeScript(_ sender: Any?) {
+        guard canExecute, let workspace else { return }
+        Task {
+            await workspace.execute(confirm: { name, needsName in
+                await ExecutionPrompt.present(in: self, name: name, needsName: needsName)
+            }, send: Executor.shared.execute)
         }
     }
 
@@ -62,7 +77,10 @@ final class ScriptWindow: EnsoWindow {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .control, .option])
         let key = event.charactersIgnoringModifiers?.lowercased()
         let goToLine = workspace.goToLine
-        if modifiers == .command, key == "p" {
+        if modifiers == .command, event.keyCode == 36 || event.keyCode == 76 {
+            guard !hostsWelcome else { return false }
+            if !event.isARepeat { executeScript(nil) }
+        } else if modifiers == .command, key == "p" {
             toggleGoToLine(nil)
         } else if goToLine.isVisible, modifiers.isEmpty, event.keyCode == 53 {
             goToLine.close()

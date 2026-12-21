@@ -41,7 +41,9 @@ Use your own path if you installed Enso somewhere else.
 
 Prefer the keyboard? Use **Tab** or **⇧Tab** to move around the wheel and **Return** or **Space** to select. **Esc** backs out of a script’s actions or dismisses the wheel. Enso keeps listening for your shortcut until you choose **Quit**.
 
-> **Execute** sends the file on disk to a local listener. The green link icon shows that a connection is available. Enso can’t verify which app is listening or whether the script ran. Save first and use only a local executor you trust. You can write, save, and organize scripts without an executor.
+Press **⌘Return** in the editor to send the current code to the local executor. For new or edited scripts, choose **Save & Execute**, **Execute Without Saving**, or **Cancel**. The editor stays open and shows whether the send succeeded.
+
+> **Execute** on the wheel sends the file on disk to a local listener. The green link icon shows that a connection is available. Enso can’t verify which app is listening or whether the script ran. Use only a local executor you trust. You can write, save, and organize scripts without an executor.
 
 ## Manage your library
 

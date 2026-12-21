@@ -28,6 +28,8 @@ struct AppMenu {
         file.command("Save", #selector(ScriptWindow.saveScript(_:)), "s")
         file.command("Save a Copy…", #selector(ScriptWindow.saveCopy(_:)), "s", [.command, .shift])
         file.addItem(.separator())
+        file.command("Execute Script", #selector(ScriptWindow.executeScript(_:)), "\r")
+        file.addItem(.separator())
         file.command("Close", #selector(NSWindow.performClose(_:)), "w")
 
         let edit = main.section("Edit")

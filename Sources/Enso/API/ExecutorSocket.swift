@@ -10,10 +10,10 @@ enum ExecutorSocket {
 
         var errorDescription: String? {
             switch self {
-            case .emptyScript: "The saved script is empty. Save your code in the editor and try again."
+            case .emptyScript: "The script is empty. Add code and try again."
             case .invalidPort: "Unsupported Executor port."
             case .compression: "Couldn’t compress the script."
-            case .detached: "No local Executor found. Start Executor and try again."
+            case .detached: "Roblox is not open. Open Roblox."
             case .busy: "An Executor request is already in progress."
             }
         }

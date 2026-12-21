@@ -36,6 +36,7 @@ If you opened Settings from the wheel, closing Settings normally brings the home
 
 | Keys | Action |
 | --- | --- |
+| ⌘Return | Execute the current editor contents. Choose whether to save pending edits first. |
 | ⌘P | Go to a line or a line and column, such as `42:8` |
 | ⌘F / ⌥⌘F | Toggle Find or its replacement field |
 | ⌘G / ⇧⌘G | Go to the next or previous match |

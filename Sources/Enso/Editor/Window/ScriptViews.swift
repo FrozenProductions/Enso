@@ -24,7 +24,7 @@ struct ScriptNotch: View {
             .frame(maxHeight: .infinity)
             .contentShape(NotchShape())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ScriptTitleButtonStyle())
         .onHover { hovering = $0 }
         .disabled(workspace.isBusy)
         .help("Rename or save script")
@@ -42,6 +42,13 @@ struct ScriptNotch: View {
             ScriptNamePopover(workspace: workspace, preferences: workspace.preferences)
         }
         .padding(.horizontal, 96)
+    }
+}
+
+// Brief saves and sends disable renaming. Keep the title at full opacity during both.
+private struct ScriptTitleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
