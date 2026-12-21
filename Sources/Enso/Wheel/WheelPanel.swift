@@ -22,13 +22,18 @@ final class WheelPanel: NSPanel {
     private var navigation = WheelNavigation()
     private var entranceLink: CADisplayLink?
     private var onSelect: ((WheelOption) -> Void)?
-    private(set) var isPinned = false
+    private var handlingSelection = false
+    private var actionPending = false
+    var isPinned: Bool { handlingSelection || actionPending }
+    private let library: ScriptLibrary
+    private var refresh: Task<Void, Never>?
     private var isClicking = false
     var blocksShortcut: Bool { isMorphing || isPinned || isClicking }
     private var pageTurn: Task<Void, Never>?
     private var pressedOption: WheelOption?
 
-    init() {
+    init(library: ScriptLibrary = .shared) {
+        self.library = library
         let side = WheelGeometry.diameter + Self.margin
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: side, height: side),
@@ -44,17 +49,53 @@ final class WheelPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     }
 
-    func showScripts(page: Int = 0, selected: ScriptFile? = nil) {
-        do {
-            navigation.showScripts(try ScriptStore().list(), page: page, selected: selected)
-        } catch {
-            NSAlert(error: error).runModal()
+    func performScriptAction(_ action: @escaping @MainActor () async -> Void) {
+        guard !actionPending else { return }
+        actionPending = true
+        Task {
+            defer { actionPending = false }
+            await action()
         }
     }
 
-    func refreshScripts(after file: ScriptFile, target: URL?) {
-        do { navigation.refresh(try ScriptStore().list(), replacing: file, with: target) }
-        catch { NSAlert(error: error).runModal() }
+    func showScripts(page: Int = 0, selected: ScriptFile? = nil, returning: Bool = false) {
+        navigation.showScripts(library.files, page: page, selected: selected)
+        if !returning || !library.hasLoaded { reloadScripts(force: false) }
+    }
+
+    func didTrash(_ file: ScriptFile) {
+        navigation.refresh(library.files, replacing: file, with: nil)
+    }
+
+    func refreshScripts(after file: ScriptFile) {
+        guard case .scriptActions(file, _) = navigation.screen else { return }
+        reloadScripts(force: true)
+    }
+
+    private func reloadScripts(force: Bool, startingAtLibrary: Bool = false) {
+        refresh?.cancel()
+        refresh = Task { [weak self, library, navigation] in
+            guard !Task.isCancelled else { return }
+            do {
+                try await library.refresh(force: force)
+                guard !Task.isCancelled, self?.navigation === navigation, navigation.reorder == nil else { return }
+                switch navigation.screen {
+                case .library(let page):
+                    let focus = navigation.focus
+                    navigation.showScripts(library.files, page: page.index)
+                    if let focus, navigation.controls.contains(focus) { navigation.focus = focus }
+                case .scriptActions(let file, _):
+                    navigation.refresh(library.files, replacing: file, with: file.url)
+                default: break
+                }
+            } catch {
+                guard !Task.isCancelled, self?.isOpen == true, self?.navigation === navigation else { return }
+                if startingAtLibrary, !library.hasLoaded, case .library = navigation.screen {
+                    navigation.fallbackToHome()
+                }
+                NSAlert(error: error).runModal()
+            }
+        }
     }
 
     func finishReturn() {
@@ -125,15 +166,18 @@ final class WheelPanel: NSPanel {
         ignoresMouseEvents = false
         endDrag(commit: false)
         let previous = navigation
-        navigation = WheelNavigation(startingAt: returning ? .home : (start ?? Preferences.shared.wheelStartScreen))
+        refresh?.cancel()
+        let initial = returning ? WheelStartScreen.home : (start ?? Preferences.shared.wheelStartScreen)
+        navigation = WheelNavigation(startingAt: initial) { library.files }
+        if initial == .scriptList { reloadScripts(force: false, startingAtLibrary: true) }
         let animate = !returning && motion.duration > 0
         navigation.isPresented = !animate
         alphaValue = 1
         if returning {
             navigation.select(.scripts) { _ in }
             switch previous.screen {
-            case .library(let page): showScripts(page: page.index)
-            case .scriptActions(let file, let page): showScripts(page: page, selected: file)
+            case .library(let page): showScripts(page: page.index, returning: true)
+            case .scriptActions(let file, let page): showScripts(page: page, selected: file, returning: true)
             default: break
             }
             navigation.showsFocus = previous.showsFocus
@@ -198,6 +242,7 @@ final class WheelPanel: NSPanel {
     }
 
     override func orderOut(_ sender: Any?) {
+        refresh?.cancel()
         entranceLink?.invalidate()
         entranceLink = nil
         isDismissing = true
@@ -212,9 +257,9 @@ final class WheelPanel: NSPanel {
         guard isOpen, !isMorphing, !isPinned else { return }
         navigation.select(option, showingFocus: showingFocus) { option in
             // A script alert runs a nested event loop; keep the wheel open until the action returns.
-            isPinned = true
+            handlingSelection = true
             onSelect?(option)
-            isPinned = false
+            handlingSelection = false
             if isOpen && !isMorphing {
                 makeKeyAndOrderFront(nil)
             }
@@ -230,7 +275,7 @@ final class WheelPanel: NSPanel {
     private func endDrag(commit: Bool) {
         pageTurn?.cancel()
         pageTurn = nil
-        navigation.finishReorder(commit: commit)
+        navigation.finishReorder(commit: commit) { library.saveOrder($0) }
     }
 
     private func drag(_ file: ScriptFile, at location: CGPoint) {

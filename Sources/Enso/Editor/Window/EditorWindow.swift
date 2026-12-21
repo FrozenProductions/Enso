@@ -11,7 +11,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     let workspace: ScriptWorkspace
     private let backdrop = NSHostingView(rootView: EnsoGlass(shape: RoundedRectangle(cornerRadius: 16)))
 
-    init(wheel: WheelPanel, store: ScriptStore = ScriptStore()) {
+    init(wheel: WheelPanel, store: ScriptStore? = nil) {
         workspace = ScriptWorkspace(store: store)
         self.wheel = wheel
         let size = NSSize(width: 840, height: 560)
@@ -55,16 +55,14 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         window.center()
     }
 
-    func canQuit() -> Bool { workspace.confirmChanges() }
-
     /// Opens a chosen file in its own directory so saves and copies stay beside it.
     /// With no URL, starts a new draft in the library.
-    func presentFromMenu(_ url: URL? = nil) {
+    func presentFromMenu(_ url: URL? = nil) async {
         guard workspace.naming == nil else { return }
         do {
             let file = url.map { ScriptFile(url: $0, modified: .distantPast) }
             let source = url.map { ScriptStore(directory: $0.deletingLastPathComponent()) }
-            guard try workspace.openDocument(file, from: source, confirm: workspace.confirmChanges) else {
+            guard try await workspace.openDocument(file, from: source, confirm: workspace.resolveChanges) else {
                 if workspace.naming != nil { focusEditor() }
                 return
             }
@@ -74,8 +72,8 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         }
     }
 
-    func present(_ file: ScriptFile? = nil, onFailure: ((Error) -> Void)? = nil) {
-        guard workspace.open(file, onFailure: onFailure) else {
+    func present(_ file: ScriptFile? = nil, onFailure: ((Error) -> Void)? = nil) async {
+        guard await workspace.open(file, onFailure: onFailure) else {
             if workspace.naming != nil { focusEditor() }
             return
         }
@@ -88,11 +86,22 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard !wheel.isMorphing, workspace.confirmChanges() else { return false }
+        guard !wheel.isMorphing else { return false }
+        guard workspace.canCloseImmediately else {
+            workspace.afterConfirmation { [self] in
+                prepareToClose()
+                sender.close()
+            }
+            return false
+        }
+        prepareToClose()
+        return true
+    }
+
+    private func prepareToClose() {
         workspace.didClose()
         if returnsToWheel { transition(opening: false) }
         returnsToWheel = false
-        return true
     }
 
     private func transition(opening: Bool) {

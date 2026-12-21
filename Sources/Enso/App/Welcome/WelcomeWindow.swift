@@ -22,7 +22,7 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
         !defaults.bool(forKey: completionKey)
     }
 
-    init(defaults: UserDefaults = .standard, store: ScriptStore = ScriptStore(),
+    init(defaults: UserDefaults = .standard, store: ScriptStore? = nil,
          onClose: @escaping (Exit) -> Void) {
         self.defaults = defaults
         self.onClose = onClose
@@ -46,9 +46,10 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
     }
 
     func finish() {
-        guard tour.workspace.confirmChanges() else { return }
-        exit = .wheel
-        window.close()
+        tour.workspace.afterConfirmation { [self] in
+            exit = .wheel
+            window.close()
+        }
     }
 
     func present() {
@@ -92,7 +93,9 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        tour.workspace.confirmChanges()
+        if tour.workspace.canCloseImmediately { return true }
+        tour.workspace.afterConfirmation { sender.close() }
+        return false
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -113,7 +116,7 @@ final class WelcomeTour {
 
     let workspace: ScriptWorkspace
 
-    init(store: ScriptStore = ScriptStore()) {
+    init(store: ScriptStore? = nil) {
         workspace = ScriptWorkspace(store: store)
     }
 
@@ -211,9 +214,10 @@ final class WelcomeTour {
         case .scripts: select(.back)
         case .saved: step = .scripts
         case .editor:
-            guard workspace.confirmChanges() else { return }
-            closeEditor()
-            step = .scripts
+            workspace.afterConfirmation { [self] in
+                closeEditor()
+                step = .scripts
+            }
         }
     }
 
@@ -225,10 +229,12 @@ final class WelcomeTour {
             case .createScript:
                 let greeting = "Hello, Enso!"
                 let draft = "local message = \"\(greeting)\"\nprint(message)"
-                guard workspace.open(draft: draft) else { return }
-                workspace.editor.setSelectedRange((draft as NSString).range(of: greeting))
-                (workspace.window as? ScriptWindow)?.workspace = workspace
-                step = .editor
+                Task {
+                    guard step == .scripts, await workspace.open(draft: draft), step == .scripts else { return }
+                    workspace.editor.setSelectedRange((draft as NSString).range(of: greeting))
+                    (workspace.window as? ScriptWindow)?.workspace = workspace
+                    step = .editor
+                }
             case .viewScripts: hint = "View Scripts is where your saved files will appear. Choose Create Script to make one."
             case .settings: hint = "Settings lets you customize the wheel and shortcut. Try Scripts at the top."
             case .roblox: hint = "This opens Roblox outside the tour. Choose Scripts to start writing."

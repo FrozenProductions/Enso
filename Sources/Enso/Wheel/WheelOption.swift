@@ -125,10 +125,15 @@ final class WheelNavigation {
     var showsFocus = false
     var visibleFocus: WheelOption? { showsFocus ? focus : nil }
 
-    init(startingAt start: WheelStartScreen = .home, loadScripts: () throws -> [ScriptFile] = { try ScriptStore().list() }) {
+    init(startingAt start: WheelStartScreen = .home, loadScripts: () throws -> [ScriptFile] = { [] }) {
         if start == .scriptList, let scripts = try? loadScripts() {
             showScripts(scripts)
         }
+    }
+
+    func fallbackToHome() {
+        screen = .main
+        focus = nil
     }
 
     var controls: [WheelOption] { screen.options.filter(screen.isEnabled) }

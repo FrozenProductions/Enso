@@ -12,12 +12,23 @@ struct ScriptFile: Identifiable, Hashable {
 
 /// Manages scripts in one directory. The files live on disk and the wheel order
 /// is stored separately in defaults under the directory’s path.
-struct ScriptStore {
-    var moveToTrash: (URL) throws -> Void = { url in
+struct ScriptStore: Sendable {
+    var moveToTrash: @Sendable (URL) throws -> Void = { url in
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
-    var directory = URL.applicationSupportDirectory.appending(path: "Enso/Scripts", directoryHint: .isDirectory)
-    var orderDefaults = UserDefaults.standard
+    let directory: URL
+    // UserDefaults supports concurrent access. Keep the unchecked boundary local to it.
+    private struct OrderDefaults: @unchecked Sendable { let value: UserDefaults }
+    private let defaults: OrderDefaults
+    private var orderDefaults: UserDefaults { defaults.value }
+    enum Access { case scan, names, read, write }
+    var onAccess: @Sendable (Access) -> Void = { _ in }
+
+    init(directory: URL = URL.applicationSupportDirectory.appending(path: "Enso/Scripts", directoryHint: .isDirectory),
+         orderDefaults: UserDefaults = .standard) {
+        self.directory = directory
+        defaults = OrderDefaults(value: orderDefaults)
+    }
 
     enum Failure: LocalizedError {
         case invalidName, duplicate, changed, unavailable, caseOnly
@@ -33,11 +44,15 @@ struct ScriptStore {
         }
     }
 
-    private func prepareDirectory() throws {
+    func prepareDirectory() throws {
         let manager = FileManager.default
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         let folder = try manager.attributesOfItem(atPath: directory.path)
         guard folder[.type] as? FileAttributeType == .typeDirectory else { throw Failure.unavailable }
+    }
+
+    func directoryDate() throws -> Date? {
+        try FileManager.default.attributesOfItem(atPath: directory.path)[.modificationDate] as? Date
     }
 
     private var orderKey: String { "scriptOrder." + directory.standardizedFileURL.path }
@@ -59,16 +74,22 @@ struct ScriptStore {
     func list() throws -> [ScriptFile] {
         try prepareDirectory()
         let manager = FileManager.default
+        onAccess(.scan)
         let urls = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
-        let names = orderDefaults.stringArray(forKey: orderKey) ?? []
-        let ranks = Dictionary(names.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
-        return try urls.compactMap { url -> ScriptFile? in
+        let files = try urls.compactMap { url -> ScriptFile? in
             guard url.pathExtension == "luau" else { return nil }
             let attributes = try manager.attributesOfItem(atPath: url.path)
             guard attributes[.type] as? FileAttributeType == .typeRegular else { return nil }
             return ScriptFile(url: url, modified: attributes[.modificationDate] as? Date ?? .distantPast,
                               fileNumber: (attributes[.systemFileNumber] as? NSNumber)?.uint64Value)
-        }.sorted {
+        }
+        return ordered(files)
+    }
+
+    func ordered(_ files: [ScriptFile]) -> [ScriptFile] {
+        let names = orderDefaults.stringArray(forKey: orderKey) ?? []
+        let ranks = Dictionary(names.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+        return files.sorted {
             let left = ranks[$0.url.lastPathComponent] ?? Int.max
             let right = ranks[$1.url.lastPathComponent] ?? Int.max
             if left != right { return left < right }
@@ -84,6 +105,7 @@ struct ScriptStore {
     private func occupiedFilenames(excluding current: URL? = nil) throws -> Set<String> {
         try prepareDirectory()
         // Directories, symlinks, and differently-cased extensions also reserve names.
+        onAccess(.names)
         let entries = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         return Set(entries.filter { $0 != current?.lastPathComponent }.map(filenameKey))
     }
@@ -100,11 +122,13 @@ struct ScriptStore {
     }
 
     func read(_ url: URL) throws -> String {
-        try String(contentsOf: url, encoding: .utf8)
+        onAccess(.read)
+        return try String(contentsOf: url, encoding: .utf8)
     }
 
     func create(_ text: String, named name: String) throws -> URL {
         let url = try destination(name)
+        onAccess(.write)
         try Data(text.utf8).write(to: url, options: .withoutOverwriting)
         return url
     }
@@ -113,6 +137,7 @@ struct ScriptStore {
     /// Throws `Failure.changed` on a mismatch, even for equivalent Unicode spellings.
     func update(_ text: String, at url: URL, original: String) throws {
         // A Unicode normalization change is still an external edit, even when Swift considers the strings equal.
+        onAccess(.write)
         guard try Data(contentsOf: url) == Data(original.utf8) else { throw Failure.changed }
         try Data(text.utf8).write(to: url, options: .atomic)
     }
@@ -121,10 +146,20 @@ struct ScriptStore {
     /// `Failure.unavailable` if the path no longer matches a library entry or
     /// the recorded file number has changed.
     func member(_ file: ScriptFile) throws -> ScriptFile {
-        guard let actual = try list().first(where: {
-            $0.url.standardizedFileURL.path.utf8.elementsEqual(file.url.standardizedFileURL.path.utf8)
-        }), file.fileNumber == nil || actual.fileNumber == file.fileNumber else { throw Failure.unavailable }
-        return actual
+        let url = file.url.standardizedFileURL
+        guard url.isFileURL, url.pathExtension == "luau", !url.lastPathComponent.hasPrefix("."),
+              url.deletingLastPathComponent().path.utf8.elementsEqual(directory.standardizedFileURL.path.utf8)
+        else { throw Failure.unavailable }
+        try prepareDirectory()
+        let manager = FileManager.default
+        guard let attributes = try? manager.attributesOfItem(atPath: url.path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              let values = try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isHiddenKey, .nameKey]),
+              values.isHidden != true, values.name?.utf8.elementsEqual(url.lastPathComponent.utf8) == true
+        else { throw Failure.unavailable }
+        let number = (attributes[.systemFileNumber] as? NSNumber)?.uint64Value
+        guard file.fileNumber == nil || file.fileNumber == number else { throw Failure.unavailable }
+        return ScriptFile(url: url, modified: attributes[.modificationDate] as? Date ?? .distantPast, fileNumber: number)
     }
 
     func trash(_ file: ScriptFile) throws {

@@ -214,7 +214,7 @@ struct WelcomeView: View {
         case .home: tour.select(tour.navigation.visibleFocus ?? .scripts)
         case .scripts: tour.select(tour.navigation.visibleFocus ?? .createScript)
         case .editor:
-            if tour.hasSavedScript { finish() } else { tour.workspace.save() }
+            if tour.hasSavedScript { finish() } else { tour.workspace.requestSave() }
         case .saved: finish()
         }
     }

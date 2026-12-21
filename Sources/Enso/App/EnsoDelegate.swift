@@ -73,8 +73,18 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         panel.orderOut(nil)
-        if welcome?.tour.workspace.confirmChanges() == false { return .terminateCancel }
-        return editorWindow?.canQuit() == false ? .terminateCancel : .terminateNow
+        let workspaces = [welcome?.tour.workspace, editorWindow?.workspace].compactMap { $0 }
+        if workspaces.allSatisfy(\.canCloseImmediately) { return .terminateNow }
+        Task {
+            for workspace in workspaces {
+                guard await workspace.confirmChanges() else {
+                    sender.reply(toApplicationShouldTerminate: false)
+                    return
+                }
+            }
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -92,18 +102,18 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
 
     @objc func newScript(_ sender: Any?) {
         guard !panel.isMorphing else { return }
-        editor.presentFromMenu()
+        Task { await editor.presentFromMenu() }
     }
 
     @objc func openScript(_ sender: Any?) {
         guard !panel.isMorphing else { return }
         let picker = NSOpenPanel()
-        picker.directoryURL = ScriptStore().directory
+        picker.directoryURL = ScriptLibrary.shared.directory
         picker.allowedContentTypes = [UTType(filenameExtension: "luau") ?? .plainText]
         picker.canChooseDirectories = false
         picker.resolvesAliases = true
         guard picker.runModal() == .OK, let url = picker.url else { return }
-        editor.presentFromMenu(url)
+        Task { await editor.presentFromMenu(url) }
     }
 
     @objc func showWelcome(_ sender: Any?) {
@@ -158,27 +168,26 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showEditor(_ file: ScriptFile? = nil) {
-        editor.present(file) { [panel] error in
-            if let file { panel.refreshScripts(after: file, target: file.url) }
-            NSAlert(error: error).runModal()
+        panel.performScriptAction { [self] in
+            await editor.present(file) { [panel] error in
+                if let file { panel.refreshScripts(after: file) }
+                NSAlert(error: error).runModal()
+            }
         }
     }
 
-    /// Acts on a wheel selection. Execute reads the saved file. Trash checks for
-    /// unsaved edits on both sides of the modal prompt because the editor can
-    /// change while the prompt runs.
     private func perform(_ action: ScriptAction, on file: ScriptFile) {
         switch action {
         case .open:
             showEditor(file)
         case .execute:
-            Task {
+            panel.performScriptAction { [self] in
                 do {
-                    let store = ScriptStore()
-                    let script = try store.read(store.member(file).url)
+                    let script = try await ScriptLibrary.shared.read(file)
                     try await Executor.shared.execute(script)
                     panel.dismiss()
                 } catch {
+                    panel.refreshScripts(after: file)
                     let alert = NSAlert()
                     alert.messageText = "Couldn’t send " + file.url.lastPathComponent
                     alert.informativeText = error.localizedDescription
@@ -186,17 +195,22 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
                 }
             }
         case .trash:
-            let store = ScriptStore()
-            do {
-                _ = try store.member(file)
-                if returnToDirtyEditor(for: file) { return }
-                guard ScriptDialogs.confirmTrash(file), !returnToDirtyEditor(for: file) else { return }
-                try store.trash(file)
-                editorWindow?.closeAfterTrash(file.url)
-                panel.refreshScripts(after: file, target: nil)
-            } catch {
-                panel.refreshScripts(after: file, target: file.url)
-                NSAlert(error: error).runModal()
+            guard !returnToDirtyEditor(for: file), ScriptDialogs.confirmTrash(file),
+                  !returnToDirtyEditor(for: file) else { return }
+            panel.performScriptAction { [self] in
+                let workspace = editorWindow?.workspace
+                let editing = workspace?.matches(file.url) == true
+                guard !returnToDirtyEditor(for: file) else { return }
+                if editing { workspace?.editor.isEditable = false }
+                defer { if editing { workspace?.editor.isEditable = true } }
+                do {
+                    try await ScriptLibrary.shared.trash(file)
+                    editorWindow?.closeAfterTrash(file.url)
+                    panel.didTrash(file)
+                } catch {
+                    panel.refreshScripts(after: file)
+                    NSAlert(error: error).runModal()
+                }
             }
         }
     }

@@ -26,6 +26,7 @@ struct ScriptNotch: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .disabled(workspace.isBusy)
         .help("Rename or save script")
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .named("scriptHeader"))
@@ -90,7 +91,7 @@ private struct ScriptNamePopover: View {
                 TextField("Name", text: $workspace.proposedName)
                     .textFieldStyle(.plain)
                     .focused($focused)
-                    .onSubmit { workspace.commitName(save: !renameOnly) }
+                    .onSubmit { Task { await workspace.commitName(save: !renameOnly) } }
                     .onChange(of: workspace.proposedName) { workspace.nameError = nil }
                     .padding(.horizontal, 10)
                     .frame(height: 32)
@@ -111,7 +112,7 @@ private struct ScriptNamePopover: View {
                 .frame(width: actionWidth)
                 if workspace.naming == .rename && workspace.canSave {
                     Button {
-                        workspace.commitName(save: false)
+                        Task { await workspace.commitName(save: false) }
                     } label: {
                         Text("Rename").frame(maxWidth: .infinity)
                     }
@@ -119,7 +120,7 @@ private struct ScriptNamePopover: View {
                     .disabled(emptyName || workspace.proposedName == workspace.name)
                 }
                 Button {
-                    workspace.commitName(save: !renameOnly)
+                    Task { await workspace.commitName(save: !renameOnly) }
                 } label: {
                     Text(renameOnly ? "Rename" : workspace.naming == .copy ? "Save a Copy" : "Save")
                         .frame(maxWidth: .infinity)
@@ -138,6 +139,8 @@ private struct ScriptNamePopover: View {
                     .help("This also changes the setting in Settings → Editor.")
             }
         }
+        .disabled(workspace.isBusy)
+        .interactiveDismissDisabled(workspace.isBusy)
         .luminareCornerRadius(10)
         .luminareMinHeight(28)
         .frame(width: 280)

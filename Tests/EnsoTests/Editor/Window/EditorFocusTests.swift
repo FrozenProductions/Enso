@@ -17,7 +17,7 @@ import Testing
         let file = try store.create("return 1", named: "Focus")
         defer { panel.orderOut(nil) }
         panel.present { _ in }
-        editor.present(ScriptFile(url: file, modified: .now))
+        await editor.present(ScriptFile(url: file, modified: .now))
         let window = try #require(NSApp.windows.first { $0 is ScriptWindow && $0.title == file.lastPathComponent })
         defer { window.close() }
         try await waitUntil { !panel.isMorphing && NSApp.isActive && window.isKeyWindow }

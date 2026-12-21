@@ -59,7 +59,7 @@ extension WheelNavigation {
 
     /// Restores the starting page and order on cancellation. A committed drag
     /// calls `save` once, and only if the final order changed.
-    func finishReorder(commit: Bool, save: ([ScriptFile]) -> Void = { ScriptStore().saveOrder($0) }) {
+    func finishReorder(commit: Bool, save: ([ScriptFile]) -> Void) {
         guard let reorder else { return }
         self.reorder = nil
         if !commit {

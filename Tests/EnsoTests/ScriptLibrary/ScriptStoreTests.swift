@@ -1,3 +1,4 @@
+import os
 import Foundation
 import Testing
 
@@ -87,8 +88,11 @@ import Testing
         try Data("outside".utf8).write(to: outside)
         defer { try? FileManager.default.removeItem(at: outside) }
         var guardStore = store
-        var attempted = [URL]()
-        guardStore.moveToTrash = { attempted.append($0); throw CocoaError(.fileWriteNoPermission) }
+        let attempted = OSAllocatedUnfairLock(initialState: [URL]())
+        guardStore.moveToTrash = { url in
+            attempted.withLock { $0.append(url) }
+            throw CocoaError(.fileWriteNoPermission)
+        }
         #expect(throws: ScriptStore.Failure.unavailable) {
             try guardStore.trash(ScriptFile(url: outside, modified: .now))
         }
@@ -100,10 +104,10 @@ import Testing
         try FileManager.default.removeItem(at: url)
         _ = try store.create("replacement", named: "Moon")
         #expect(throws: ScriptStore.Failure.unavailable) { try guardStore.trash(first) }
-        #expect(attempted.isEmpty)
+        #expect(attempted.withLock { $0.isEmpty })
         let fresh = try #require(store.list().first)
         #expect(throws: CocoaError.self) { try guardStore.trash(fresh) }
-        #expect(attempted.map(\.standardizedFileURL) == [url.standardizedFileURL])
+        #expect(attempted.withLock { $0 }.map(\.standardizedFileURL) == [url.standardizedFileURL])
         #expect(try store.read(url) == "replacement")
         let fakeTrash = store.directory.appending(component: "trash-fixture")
         guardStore.moveToTrash = { try FileManager.default.moveItem(at: $0, to: fakeTrash) }

@@ -88,7 +88,7 @@ import Testing
             #expect(draft.contains("My greeting"))
             welcome.window.saveScript(nil)
             tour.workspace.proposedName = "First"
-            tour.workspace.commitName(save: true)
+            await tour.workspace.commitName(save: true)
             let file = try #require(store.list().first)
             #expect(try store.read(file.url) == draft)
             if EditorPreferences.shared.options.closeAfterSaving {

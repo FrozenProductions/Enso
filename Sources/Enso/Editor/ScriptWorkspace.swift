@@ -11,8 +11,10 @@ final class ScriptWorkspace {
     let editor = LuauTextView(frame: .zero)
     let search: EditorSearch
     let goToLine: GoToLine
-    private let library: ScriptStore
-    private var store: ScriptStore
+    private let library: ScriptLibrary
+    private var store: ScriptLibrary
+    private(set) var isBusy = false
+    private var editRevision = 0
     let preferences: EditorPreferences
     var savedNoticeDeadline: ContinuousClock.Instant?
     weak var window: NSWindow?
@@ -29,23 +31,24 @@ final class ScriptWorkspace {
     var nameError: String?
     var canSave: Bool { hasUnsavedChanges || url == nil }
 
-    init(store: ScriptStore = ScriptStore(), preferences: EditorPreferences = .shared) {
+    init(store: ScriptStore? = nil, preferences: EditorPreferences = .shared) {
         self.preferences = preferences
-        library = store
-        self.store = store
+        library = store.map(ScriptLibrary.init) ?? .shared
+        self.store = library
         search = EditorSearch(editor: editor)
         goToLine = GoToLine(editor: editor)
         editor.configure()
         editor.onEdit = { [weak self] in
             guard let self else { return }
+            editRevision += 1
             search.scheduleRefresh()
             setEdited(!editor.string.utf8.elementsEqual(original.utf8))
         }
     }
 
-    func open(_ file: ScriptFile? = nil, draft: String = "", onFailure: ((Error) -> Void)? = nil) -> Bool {
+    func open(_ file: ScriptFile? = nil, draft: String = "", onFailure: ((Error) -> Void)? = nil) async -> Bool {
         do {
-            return try openDocument(file, draft: draft, confirm: confirmChanges)
+            return try await openDocument(file, draft: draft, confirm: resolveChanges)
         } catch {
             if let onFailure { onFailure(error) } else { report(error) }
             return false
@@ -55,24 +58,36 @@ final class ScriptWorkspace {
     /// Switches documents after resolving unsaved edits. Opening the current file
     /// again succeeds without reloading it, preserving the live buffer.
     /// Returns `false` if confirmation fails and throws on file access errors.
-    func openDocument(_ file: ScriptFile?, from source: ScriptStore? = nil, draft: String = "", confirm: () -> Bool) throws -> Bool {
-        let store = source ?? library
+    func openDocument(
+        _ file: ScriptFile?, from source: ScriptStore? = nil, draft: String = "",
+        confirm: () async -> Bool
+    ) async throws -> Bool {
+        guard !isBusy else { return false }
+        isBusy = true
+        defer { isBusy = false }
+        let store = source.flatMap { $0.directory == library.directory ? nil : ScriptLibrary(store: $0) } ?? library
         if let file {
-            let item = try store.member(file)
-            if matches(item.url) { return true }
+            if matches(file.url) {
+                try await store.validate(file)
+                return true
+            }
             // Read first: an unreadable destination must never cost the current draft.
-            var text = try store.read(item.url)
+            let (item, initial) = try await store.load(file)
+            var text = initial
             if hasUnsavedChanges {
-                guard confirm() else { return false }
-                // A modal save decision can outlive the destination file.
-                text = try store.read(store.member(item).url)
+                guard await confirm() else { return false }
+                let revision = editRevision
+                text = try await store.read(item)
+                guard revision == editRevision else { return false }
             }
             url = item.url
             original = text
             setTitle(item.name)
         } else {
-            guard confirm() else { return false }
-            let title = try store.availableName()
+            guard await confirm() else { return false }
+            let revision = editRevision
+            let title = try await store.availableName()
+            guard revision == editRevision else { return false }
             url = nil
             original = draft
             setTitle(title)
@@ -91,7 +106,7 @@ final class ScriptWorkspace {
 
     func matches(_ item: URL) -> Bool { url?.standardizedFileURL == item.standardizedFileURL }
 
-    func blocksTrash(of item: URL) -> Bool { matches(item) && hasUnsavedChanges }
+    func blocksTrash(of item: URL) -> Bool { matches(item) && (hasUnsavedChanges || isBusy) }
 
     func focus() {
         if goToLine.isVisible {
@@ -104,6 +119,7 @@ final class ScriptWorkspace {
     }
 
     func beginNaming(_ action: Naming) {
+        guard !isBusy || action == .copy else { return }
         proposedName = action == .copy ? name + " Copy" : name
         nameError = nil
         naming = action
@@ -117,17 +133,19 @@ final class ScriptWorkspace {
 
     /// Applies the naming popover’s action. A rename can change a draft’s title
     /// without writing it. Setting `save` to `true` also commits the editor contents.
-    func commitName(save: Bool) {
-        guard let naming else { return }
+    func commitName(save: Bool) async {
+        guard !isBusy, let naming else { return }
+        isBusy = true
+        defer { isBusy = false }
         do {
             if naming == .rename && (!save || url != nil) {
                 let target: URL
                 if let url {
-                    target = try store.rename(url, to: proposedName)
+                    target = try await store.rename(url, to: proposedName)
                     self.url = target
                 } else {
                     // A draft can have a name before its first write.
-                    target = try store.destination(proposedName)
+                    target = try await store.destination(proposedName)
                 }
                 setTitle(target.deletingPathExtension().lastPathComponent)
                 hasChosenName = true
@@ -135,9 +153,9 @@ final class ScriptWorkspace {
                     cancelNaming()
                     return
                 }
-                try saveEdits()
+                try await saveEdits()
             } else {
-                try saveEdits(as: proposedName)
+                try await saveEdits(as: proposedName)
             }
             self.naming = nil
             // Let SwiftUI dismiss the popover before starting the return morph.
@@ -147,16 +165,28 @@ final class ScriptWorkspace {
         }
     }
 
-    func save() {
-        guard naming == nil, canSave else { return }
+    func requestSave() {
+        guard !isBusy, naming == nil, canSave else { return }
+        if hasChosenName {
+            Task { await save() }
+        } else {
+            beginNaming(.save)
+        }
+    }
+
+    func save() async {
+        guard !isBusy, naming == nil, canSave else { return }
         guard hasChosenName else {
             beginNaming(.save)
             return
         }
+        isBusy = true
         do {
-            try saveEdits()
+            try await saveEdits()
+            isBusy = false
             finishSave()
         } catch {
+            isBusy = false
             if url == nil {
                 beginNaming(.save)
                 nameError = error.localizedDescription
@@ -168,6 +198,7 @@ final class ScriptWorkspace {
     }
 
     private func finishSave() {
+        guard !hasUnsavedChanges, !isBusy, url != nil else { return }
         if preferences.options.closeAfterSaving {
             if let onCloseAfterSaving { onCloseAfterSaving() } else { window?.performClose(nil) }
         } else {
@@ -178,18 +209,15 @@ final class ScriptWorkspace {
 
     /// Writes the buffer and marks it clean. Supplying a name creates a new file
     /// and makes it the destination for subsequent saves.
-    func saveEdits(as newName: String? = nil) throws {
+    func saveEdits(as newName: String? = nil) async throws {
         let text = editor.string
-        if let url, newName == nil {
-            try store.update(text, at: url, original: original)
-        } else {
-            let target = try store.create(text, named: newName ?? name)
-            url = target
-            hasChosenName = true
-            setTitle(target.deletingPathExtension().lastPathComponent)
-        }
+        let target = try await store.save(
+            text, at: newName == nil ? url : nil, name: newName ?? name, original: original)
+        url = target
+        hasChosenName = true
+        setTitle(target.deletingPathExtension().lastPathComponent)
         original = text
-        setEdited(false)
+        setEdited(!editor.string.utf8.elementsEqual(text.utf8))
     }
 
     private func setEdited(_ edited: Bool) {
@@ -202,9 +230,25 @@ final class ScriptWorkspace {
         window?.title = title + ".luau"
     }
 
-    /// Returns whether the caller may replace or close the document. A failed
-    /// save keeps the draft open and offers to save a copy.
-    func confirmChanges() -> Bool {
+    var canCloseImmediately: Bool { !isBusy && !hasUnsavedChanges }
+
+    func afterConfirmation(_ action: @escaping @MainActor () -> Void) {
+        guard !isBusy else { return }
+        if canCloseImmediately {
+            action()
+        } else {
+            Task { if await confirmChanges() { action() } }
+        }
+    }
+
+    func confirmChanges() async -> Bool {
+        guard !isBusy else { return false }
+        isBusy = true
+        defer { isBusy = false }
+        return await resolveChanges()
+    }
+
+    func resolveChanges() async -> Bool {
         guard hasUnsavedChanges else { return true }
         let alert = NSAlert()
         alert.messageText = "Save changes to “\(name).luau”?"
@@ -215,8 +259,8 @@ final class ScriptWorkspace {
         switch alert.runModal() {
         case .alertFirstButtonReturn:
             do {
-                try saveEdits()
-                return true
+                try await saveEdits()
+                return !hasUnsavedChanges
             } catch {
                 report(error)
                 beginNaming(.copy)

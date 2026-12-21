@@ -31,7 +31,7 @@ final class ScriptWindow: EnsoWindow {
         }
     }
 
-    @objc func saveScript(_ sender: Any?) { workspace?.save() }
+    @objc func saveScript(_ sender: Any?) { workspace?.requestSave() }
     @objc func saveCopy(_ sender: Any?) { workspace?.beginNaming(.copy) }
     @objc func toggleLineNumbers(_ sender: Any?) { EditorPreferences.shared.options.showLineNumbers.toggle() }
     @objc func toggleWrapping(_ sender: Any?) { EditorPreferences.shared.options.wrapLongLines.toggle() }

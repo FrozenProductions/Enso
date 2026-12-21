@@ -170,9 +170,13 @@ struct AboutView: View {
     }
 
     private func showScripts() {
-        let directory = ScriptStore().directory
+        Task { await revealScripts() }
+    }
+
+    private func revealScripts() async {
+        let directory = ScriptLibrary.shared.directory
         do {
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try await ScriptLibrary.shared.prepareDirectory()
             if !NSWorkspace.shared.open(directory) { failure = directory.path }
         } catch {
             failure = error.localizedDescription
