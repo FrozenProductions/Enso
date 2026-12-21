@@ -272,15 +272,14 @@ enum WheelOption: Hashable {
 }
 
 struct WheelHighlight {
-    private(set) var rotation: Double
-    private(set) var transitionID = 0
+    let rotation: Double
+    let transitionID: Int
 
-    mutating func move(to degrees: Double) {
-        let target = rotation + (degrees - rotation).remainder(dividingBy: 360)
+    init(previous: WheelHighlight?, angle: Double) {
+        let start = previous?.rotation ?? angle
+        let delta = (angle - start).remainder(dividingBy: 360)
+        rotation = start + delta
         // Give opposite sectors separate transitions so neither sweeps over a third item.
-        if abs(target - rotation) == 180 {
-            transitionID += 1
-        }
-        rotation = target
+        transitionID = (previous?.transitionID ?? 0) + (abs(delta) == 180 ? 1 : 0)
     }
 }

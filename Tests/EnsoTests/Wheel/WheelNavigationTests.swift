@@ -194,3 +194,14 @@ func scriptPageCoverage(fileCount: Int) {
         #expect(option.title == name)
     }
 }
+
+@Test func wheelHighlightKeepsTheShortestRotationAcrossZero() {
+    let first = WheelHighlight(previous: nil, angle: 315)
+    let forward = WheelHighlight(previous: first, angle: 45)
+    #expect(forward.rotation == 405)
+    #expect(forward.transitionID == first.transitionID)
+    let backward = WheelHighlight(previous: forward, angle: 315)
+    #expect(backward.rotation == 315)
+    let opposite = WheelHighlight(previous: backward, angle: 135)
+    #expect(opposite.transitionID != backward.transitionID)
+}

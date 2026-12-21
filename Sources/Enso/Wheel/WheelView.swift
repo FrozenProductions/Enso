@@ -11,18 +11,21 @@ struct WheelView: View {
     @State private var previewReady = false
     @State private var pointer: CGPoint?
     @State private var pointerOption: WheelOption?
-    @State private var highlight: WheelHighlight?
-    @State private var isInside = false
+    @State private var lastHighlight: WheelHighlight?
     var previewOption: WheelOption? = nil
     var onActivate: ((WheelOption) -> Void)? = nil
     var onSectorCross: (() -> Void)? = nil
     private var hovered: WheelOption? {
-        if previewOption != nil, let focus = navigation.visibleFocus { return focus }
-        return isInside ? pointerOption : previewOption
+        navigation.visibleFocus ?? (pointer == nil ? previewOption : pointerOption)
     }
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var selectionAnimation: Animation? {
+        guard !reduceMotion, !(navigation.visibleFocus != nil && preferences.instantKeyboardFocus) else { return nil }
+        return .easeOut(duration: preferences.duration / 1000)
+    }
 
     private var tooltip: WheelOption? {
         guard navigation.reorder == nil, preferences.labels, let hovered, screen.options.contains(hovered) else { return nil }
@@ -112,35 +115,32 @@ struct WheelView: View {
         .onContinuousHover { phase in
             switch phase {
             case .active(let point):
-                if previewOption != nil, point != pointer { navigation.showsFocus = false }
+                if point != pointer { navigation.showsFocus = false }
                 let next = option(at: point)
                 if next != pointerOption { notifySectorCross(from: pointer, to: next) }
                 pointer = point
-                updateHover(next)
+                pointerOption = next
             case .ended:
                 pointer = nil
-                updateHover(nil, inside: false)
+                pointerOption = nil
             }
-        }
-        .onChange(of: navigation.visibleFocus) {
-            guard previewOption != nil else { return }
-            updateHover(pointerOption, inside: isInside, screenChanged: true)
         }
         .onChange(of: navigation.reorder?.pointer) { _, offset in
             guard let offset else { return }
             let point = CGPoint(x: diameter / 2 + offset.x, y: diameter / 2 + offset.y)
             pointer = point
-            updateHover(option(at: point))
+            pointerOption = option(at: point)
         }
         .onChange(of: screen) {
-            // Keep the accumulated rotation across screens, including turns past 360°.
-            updateHover(pointer.flatMap { option(at: $0) }, inside: pointer != nil, screenChanged: true)
+            pointerOption = pointer.flatMap { option(at: $0) }
         }
     }
 
     private func items(for screen: WheelScreen, rotation: Angle) -> some View {
         ZStack {
             if let hovered, let slice = screen.sectors.first(where: { $0.option == hovered }) {
+                // Resolve rotation in the same update as the selected option, including keyboard changes.
+                let highlight = WheelHighlight(previous: lastHighlight, angle: slice.center)
                 let sector = WheelSector(innerRadius: innerRadius, degrees: slice.width)
                 sector.fill(
                     LinearGradient(
@@ -149,8 +149,9 @@ struct WheelView: View {
                 )
                 .overlay(sector.stroke(.white.opacity(0.55), lineWidth: 1))
                 .opacity(preferences.opacity)
-                .rotationEffect(.degrees(highlight?.rotation ?? slice.center))
-                .id(highlight?.transitionID ?? 0)
+                .rotationEffect(.degrees(highlight.rotation))
+                .id(highlight.transitionID)
+                .onChange(of: highlight.rotation, initial: true) { lastHighlight = highlight }
                 .transition(
                     .modifier(
                         active: RadialReveal(innerRadius: innerRadius, progress: 0),
@@ -183,7 +184,6 @@ struct WheelView: View {
                         .buttonStyle(.plain)
                         .disabled(!screen.isEnabled(option))
                         .accessibilityLabel(primaryLabel(option))
-                        .overlay { focusRing(option) }
                         .opacity(screen.isEnabled(option) && !isDragged ? 1 : 0.3)
                         .font(.system(size: 32, weight: .regular))
                         .foregroundStyle(.primary)
@@ -202,7 +202,7 @@ struct WheelView: View {
             .transition(.scale(scale: screen == .scripts ? 0.72 : 1.15).combined(with: .opacity))
         }
         .frame(width: WheelGeometry.diameter, height: WheelGeometry.diameter)
-        .animation(reduceMotion ? nil : .easeOut(duration: preferences.duration / 1000), value: hovered)
+        .animation(selectionAnimation, value: hovered)
     }
 
     private func primaryLabel(_ option: WheelOption) -> String {
@@ -214,16 +214,6 @@ struct WheelView: View {
         case .back:
             if case .scriptActions = screen { "Back to scripts" } else { option.title }
         default: option.title
-        }
-    }
-
-    @ViewBuilder private func focusRing(_ option: WheelOption) -> some View {
-        if navigation.visibleFocus == option {
-            RoundedRectangle(cornerRadius: 5)
-                .stroke(preferences.accent.color, lineWidth: 2)
-                .padding(-2)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
         }
     }
 
@@ -248,17 +238,6 @@ struct WheelView: View {
                 .fixedSize(horizontal: true, vertical: false)
                 .padding(9 * ratio)
         }
-    }
-
-    private func updateHover(_ option: WheelOption?, inside: Bool = true, screenChanged: Bool = false) {
-        guard option != pointerOption || inside != isInside || screenChanged else { return }
-        isInside = inside
-        pointerOption = option
-        // Preserve the last angle while the pointer crosses the empty center.
-        guard let hovered, let angle = screen.sectors.first(where: { $0.option == hovered })?.center else { return }
-        var next = highlight ?? WheelHighlight(rotation: angle)
-        next.move(to: angle)
-        highlight = next
     }
 
     func notifySectorCross(from previous: CGPoint?, to next: WheelOption?) {

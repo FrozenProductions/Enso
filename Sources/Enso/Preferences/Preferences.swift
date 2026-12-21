@@ -30,6 +30,7 @@ final class Preferences: ObservableObject {
         static let labels = true
         static let zoom = true
         static let hapticFeedback = false
+        static let instantKeyboardFocus = false
         static let duration = 130.0
     }
 
@@ -47,6 +48,7 @@ final class Preferences: ObservableObject {
     @AppStorage("showLabels") var labels = Defaults.labels
     @AppStorage("zoomIcons") var zoom = Defaults.zoom
     @AppStorage("wheelHapticFeedback") var hapticFeedback = Defaults.hapticFeedback
+    @AppStorage("instantKeyboardFocus") var instantKeyboardFocus = Defaults.instantKeyboardFocus
     @AppStorage("animationDuration") var duration = Defaults.duration
 
     init(wheelStartDefaults: UserDefaults? = nil) {
@@ -72,6 +74,7 @@ final class Preferences: ObservableObject {
         labels = Defaults.labels
         zoom = Defaults.zoom
         hapticFeedback = Defaults.hapticFeedback
+        instantKeyboardFocus = Defaults.instantKeyboardFocus
         duration = Defaults.duration
     }
 }

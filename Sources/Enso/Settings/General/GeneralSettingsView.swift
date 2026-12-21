@@ -60,6 +60,8 @@ struct GeneralSettingsView: View {
                 LuminareSlider(
                     "Animation duration", value: $preferences.duration, in: 0...300,
                     sliderStep: 10, showSliderTicks: false, format: .number, suffix: Text("ms"))
+                LuminareToggle("Instant keyboard focus", isOn: $preferences.instantKeyboardFocus)
+                    .help("Skip the wheel selection animation when using Tab or Shift-Tab.")
             }
             SettingsResetButton(
                 title: "Reset General Settings",
