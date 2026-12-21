@@ -26,6 +26,11 @@ struct EditorOptions: Codable, Equatable {
         set { storedWrapLongLines = newValue ? nil : false }
     }
 
+    func hasSameTypography(as other: EditorOptions) -> Bool {
+        fontFamily == other.fontFamily && fontSize == other.fontSize
+            && lineSpacing == other.lineSpacing && tabWidth == other.tabWidth
+    }
+
     @MainActor private func monospacedFont(family: String) -> NSFont? {
         guard let font = NSFontManager.shared.font(withFamily: family, traits: [], weight: 5, size: fontSize),
               font.isFixedPitch else { return nil }
@@ -47,35 +52,63 @@ struct EditorOptions: Codable, Equatable {
 }
 
 @MainActor
-final class EditorPreferences: ObservableObject {
+@Observable
+final class EditorPreferences {
     static let shared = EditorPreferences()
     private static let key = "editorOptions"
+    private static let sliderDelay: Duration = .milliseconds(150)
     private let defaults: UserDefaults
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
-    @Published var options: EditorOptions {
+    // The small settings preview follows every tick. Open documents observe
+    // only the settled value so a drag doesn't repeatedly restyle the buffer.
+    private(set) var documentOptions: EditorOptions
+    var options: EditorOptions {
         didSet {
-            do {
-                defaults.set(try PropertyListEncoder().encode(options), forKey: Self.key)
-            } catch {
-                NSLog("Couldn’t save editor settings: %@", error.localizedDescription)
+            guard options != oldValue else { return }
+            if options.fontSize == oldValue.fontSize && options.lineSpacing == oldValue.lineSpacing
+                && options.tabWidth == oldValue.tabWidth {
+                flush()
+                return
+            }
+            pendingSave?.cancel()
+            pendingSave = Task { [weak self] in
+                do { try await Task.sleep(for: Self.sliderDelay) }
+                catch { return } // Superseded by another tick or an explicit flush.
+                guard !Task.isCancelled else { return }
+                self?.flush()
             }
         }
     }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        var restored = EditorOptions()
         if let data = defaults.data(forKey: Self.key) {
             do {
-                options = try PropertyListDecoder().decode(EditorOptions.self, from: data)
-                return
+                restored = try PropertyListDecoder().decode(EditorOptions.self, from: data)
             } catch {
                 NSLog("Couldn’t read editor settings: %@", error.localizedDescription)
             }
         }
-        options = EditorOptions()
+        options = restored
+        documentOptions = restored
+    }
+
+    func flush() {
+        pendingSave?.cancel()
+        pendingSave = nil
+        guard documentOptions != options else { return }
+        documentOptions = options
+        do {
+            defaults.set(try PropertyListEncoder().encode(options), forKey: Self.key)
+        } catch {
+            NSLog("Couldn’t save editor settings: %@", error.localizedDescription)
+        }
     }
 
     func reset() {
         options = EditorOptions()
+        flush()
     }
 }

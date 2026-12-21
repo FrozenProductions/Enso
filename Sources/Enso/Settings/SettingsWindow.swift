@@ -50,6 +50,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        EditorPreferences.shared.flush()
         defer { wheel = nil }
         guard preferences.returnAfterSettings, let wheel else { return }
         wheel.returnAfterClosing(window)

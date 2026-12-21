@@ -5,10 +5,10 @@ final class LuauTextView: NSTextView {
 
     private static let palette = Dictionary(uniqueKeysWithValues: LuauLexer.Token.Kind.allCases.map { ($0, $0.color) })
 
-    private var options = EditorOptions()
+    private(set) var options = EditorOptions()
     private var highlighting = LuauHighlighting()
     private var pendingEdit: LuauHighlighting.Edit?
-    var lineStarts: [Int] { highlighting.starts }
+    var lineStarts: LuauLineIndex { highlighting.starts }
     weak var search: EditorSearch?
     var onEdit: (() -> Void)?
 
@@ -63,13 +63,10 @@ final class LuauTextView: NSTextView {
     }
 
     func apply(_ newOptions: EditorOptions) {
+        guard newOptions != options else { return }
         let previous = options
         options = newOptions
-        if previous.fontFamily != options.fontFamily || previous.fontSize != options.fontSize
-            || previous.lineSpacing != options.lineSpacing || previous.tabWidth != options.tabWidth
-        {
-            applyTypography()
-        }
+        if !options.hasSameTypography(as: previous) { applyTypography() }
         if let scroll = enclosingScrollView, scroll.hasHorizontalScroller == options.wrapLongLines {
             scroll.hasHorizontalScroller = !options.wrapLongLines
         }
@@ -131,12 +128,39 @@ final class LuauTextView: NSTextView {
         let update = highlighting.update(storage.mutableString, edit: edit, enabled: options.syntaxHighlighting)
         (enclosingScrollView?.verticalRulerView as? LineNumberRuler)?.linesChanged()
         // Display-only attributes keep syntax colors out of the undo stack and clipboard.
-        guard let layout = layoutManager else { return }
-        layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: update.range)
-        for token in update.tokens {
-            layout.addTemporaryAttribute(
-                .foregroundColor, value: Self.palette[token.kind] ?? NSColor.labelColor, forCharacterRange: token.range)
+        guard let layout = layoutManager, update.range.length > 0 else { return }
+        if edit == nil {
+            layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: update.range)
+        } else if !options.syntaxHighlighting {
+            return
         }
+
+        // TextKit carries temporary attributes forward across edits. Keep
+        // matching runs and clear stale colors only in gaps between tokens.
+        func matches(_ color: NSColor?, in range: NSRange) -> Bool {
+            var run = NSRange()
+            let existing = layout.temporaryAttribute(
+                .foregroundColor, atCharacterIndex: range.location, effectiveRange: &run) as? NSColor
+            return existing == color && NSMaxRange(run) >= NSMaxRange(range)
+        }
+
+        var cursor = update.range.location
+        func clearGap(to end: Int) {
+            guard edit != nil, cursor < end else { return }
+            let gap = NSRange(cursor..<end)
+            if !matches(nil, in: gap) {
+                layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: gap)
+            }
+        }
+        for token in update.tokens {
+            clearGap(to: token.range.location)
+            let color = Self.palette[token.kind] ?? NSColor.labelColor
+            if edit == nil || !matches(color, in: token.range) {
+                layout.addTemporaryAttribute(.foregroundColor, value: color, forCharacterRange: token.range)
+            }
+            cursor = NSMaxRange(token.range)
+        }
+        clearGap(to: NSMaxRange(update.range))
     }
 
     override func keyDown(with event: NSEvent) {

@@ -88,6 +88,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        EditorPreferences.shared.flush()
         ShortcutStore.shared.shutdown()
     }
 

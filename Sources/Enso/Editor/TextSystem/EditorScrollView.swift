@@ -12,6 +12,7 @@ struct EditorScrollView: NSViewRepresentable {
         scroll.contentView.clipsToBounds = true
         scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = !options.wrapLongLines
         scroll.autohidesScrollers = true
         scroll.borderType = .noBorder
         editor.frame = scroll.contentView.bounds
@@ -19,6 +20,7 @@ struct EditorScrollView: NSViewRepresentable {
         let ruler = LineNumberRuler(scrollView: scroll, orientation: .verticalRuler)
         ruler.clipsToBounds = true
         ruler.configure(for: editor)
+        ruler.apply(options)
         scroll.verticalRulerView = ruler
         scroll.hasVerticalRuler = true
         scroll.hasHorizontalRuler = false
@@ -32,6 +34,7 @@ struct EditorScrollView: NSViewRepresentable {
             editor.insertionPointColor = color
             editor.search?.updateAccent()
         }
+        guard editor.options != options else { return }
         editor.apply(options)
         if scroll.rulersVisible != options.showLineNumbers { scroll.rulersVisible = options.showLineNumbers }
         (scroll.verticalRulerView as? LineNumberRuler)?.apply(options)

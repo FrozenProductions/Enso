@@ -31,7 +31,7 @@ private func tokenColors(_ tokens: [LuauLexer.Token], length: Int) -> [LuauLexer
         #expect(colors == tokenColors(lexer.scan(), length: source.length))
         var fresh = LuauHighlighting()
         _ = fresh.update(source, edit: nil, enabled: false)
-        #expect(cache.starts == fresh.starts)
+        #expect(cache.starts.elementsEqual(fresh.starts))
     }
 
     try change("1", "123")
@@ -77,7 +77,7 @@ private func tokenColors(_ tokens: [LuauLexer.Token], length: Int) -> [LuauLexer
     editor.insertText("x", replacementRange: NSRange(location: 3, length: 1))
     #expect(color(5) == keyword)
     editor.insertText("\n", replacementRange: NSRange(location: 0, length: 0))
-    #expect(editor.lineStarts == [0, 1, 6, 15, 18])
+    #expect(Array(editor.lineStarts) == [0, 1, 6, 15, 18])
     #expect(color(18) == keyword)
     editor.apply(EditorOptions(syntaxHighlighting: false))
     #expect(color(18) == nil)
@@ -89,7 +89,7 @@ private func tokenColors(_ tokens: [LuauLexer.Token], length: Int) -> [LuauLexer
 @Test(.enabled(if: ProcessInfo.processInfo.environment["ENSO_BENCHMARKS"] == "1"))
 func benchmarkLuauEdits() {
     let source = NSMutableString(string: String(repeating: "local count = math.floor(123) -- value\n", count: 10_000))
-    let offset = source.length / 2 + 6
+    let offset = 0
     var cache = LuauHighlighting()
     _ = cache.update(source, edit: nil, enabled: true)
     func measure(incremental: Bool, iterations: Int) -> Duration {
@@ -109,5 +109,41 @@ func benchmarkLuauEdits() {
     }
     let full = measure(incremental: false, iterations: 6)
     let incremental = measure(incremental: true, iterations: 200)
-    print("BENCH 10,000 lines, mean lexer and line index per edit, full \(full), incremental \(incremental)")
+    print("BENCH 10,000 lines, offset 0, mean lexer and line index per edit, full \(full), incremental \(incremental)")
+}
+
+@Test func lineIndexMatchesRebuildAfterPastesAndUndo() {
+    var seed: UInt64 = 731
+    func pick(_ count: Int) -> Int {
+        seed = seed &* 6364136223846793005 &+ 1
+        return Int(seed >> 32) % count
+    }
+    let source = NSMutableString(string: String(repeating: "local x = 😀\r\n--[[\ntext\n]]\n", count: 8))
+    var cache = LuauHighlighting()
+    _ = cache.update(source, edit: nil, enabled: true)
+    func change(_ range: NSRange, to text: String) {
+        source.replaceCharacters(in: range, with: text)
+        let edited = NSRange(location: range.location, length: text.utf16.count)
+        let edit = LuauHighlighting.Edit(range: edited, delta: edited.length - range.length)
+        _ = cache.update(source, edit: edit, enabled: true)
+        var full = LuauHighlighting()
+        _ = full.update(source, edit: nil, enabled: true)
+        #expect(Array(cache.starts) == Array(full.starts))
+        #expect(cache.starts.indices.map(cache.starts.state) == full.starts.indices.map(full.starts.state))
+    }
+    let fragments = ["", "🌙", "\r", "\n", "\r\n", "--[[\n", "]]", "x\r\ny\n", "`{", "}`", "a"]
+    for _ in 0..<500 {
+        let offsets = (0...source.length).filter {
+            $0 == source.length || !UTF16.isTrailSurrogate(source.character(at: $0))
+        }
+        let start = pick(offsets.count)
+        let end = min(start + pick(6), offsets.count - 1)
+        let range = NSRange(offsets[start]..<offsets[end])
+        let original = source.substring(with: range)
+        let paste = fragments[pick(fragments.count)]
+        change(range, to: paste)
+        if pick(3) == 0 {
+            change(NSRange(location: range.location, length: paste.utf16.count), to: original)
+        }
+    }
 }

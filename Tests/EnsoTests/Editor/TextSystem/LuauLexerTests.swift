@@ -60,3 +60,15 @@ private func highlights(_ source: String) -> [LuauLexer.Token.Kind: [String]] {
     #expect(highlights("'open\nlocal y")[.keyword] == ["local"])
     #expect(highlights("value[1] = nil")[.literal] == ["nil"])
 }
+
+@Test func identifierLookupIsExactAndCallSensitive() {
+    let source = "😀 type type\t( Type( typeof( number( string LOCAL local localName print0123456789012345 true("
+    let tokens = highlights(source)
+    #expect(tokens[.keyword] == ["type", "local"])
+    #expect(tokens[.builtin] == ["type", "typeof"])
+    #expect(tokens[.function] == ["Type", "number"])
+    #expect(tokens[.type] == ["string", "LOCAL"])
+    #expect(tokens[.literal] == ["true"])
+    var lexer = LuauLexer(source)
+    #expect(lexer.scan().first?.range == NSRange(location: 3, length: 4))
+}

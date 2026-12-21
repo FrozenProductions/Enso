@@ -71,7 +71,7 @@ struct NotchShape: Shape {
 
 private struct ScriptNamePopover: View {
     @Bindable var workspace: ScriptWorkspace
-    @ObservedObject var preferences: EditorPreferences
+    @Bindable var preferences: EditorPreferences
     @FocusState private var focused: Bool
 
     private var actionWidth: CGFloat { workspace.naming == .copy ? 106 : 82 }

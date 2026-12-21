@@ -39,3 +39,31 @@ import Testing
         #expect(options.closeAfterSaving)
     }
 }
+
+@Test @MainActor func sliderChangesStayInPreviewUntilFlushed() throws {
+    try withTemporaryDefaults { defaults in
+        let preferences = EditorPreferences(defaults: defaults)
+        for spacing in 0...12 {
+            preferences.options.lineSpacing = Double(spacing)
+            #expect(preferences.options.lineSpacing == Double(spacing))
+            #expect(preferences.documentOptions == EditorOptions())
+            #expect(defaults.data(forKey: "editorOptions") == nil)
+        }
+        preferences.flush()
+        #expect(preferences.documentOptions == preferences.options)
+        #expect(EditorPreferences(defaults: defaults).options.lineSpacing == 12)
+        preferences.options.tabWidth = 6
+        preferences.reset()
+        #expect(EditorPreferences(defaults: defaults).options == EditorOptions())
+    }
+}
+
+@Test @MainActor func sliderDebounceCommitsTheLastValue() async throws {
+    try await withTemporaryDefaults { defaults in
+        let preferences = EditorPreferences(defaults: defaults)
+        preferences.options.fontSize = 21
+        preferences.options.fontSize = 23
+        try await waitUntil { preferences.documentOptions.fontSize == 23 }
+        #expect(EditorPreferences(defaults: defaults).options.fontSize == 23)
+    }
+}

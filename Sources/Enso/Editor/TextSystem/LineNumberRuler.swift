@@ -5,10 +5,12 @@ final class LineNumberRuler: NSRulerView {
     private static let dotGap: CGFloat = 5
     private static let numberInset: CGFloat = 8
     override var isFlipped: Bool { true }
-    private var lineStarts: [Int] { (clientView as? LuauTextView)?.lineStarts ?? [0] }
+    private var lineStarts: LuauLineIndex { (clientView as? LuauTextView)?.lineStarts ?? LuauLineIndex() }
     private(set) var matchLines = Set<Int>()
     var currentMatch: Int? { didSet { needsDisplay = true } }
-    private var relative = false
+    private var options = EditorOptions()
+    private var relative: Bool { options.relativeNumbers }
+    private var measuredDigits = 0
     private var numberFont = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .regular)
 
     func configure(for editor: LuauTextView) {
@@ -28,14 +30,23 @@ final class LineNumberRuler: NSRulerView {
     }
 
     func apply(_ options: EditorOptions) {
-        relative = options.relativeNumbers
-        numberFont = .monospacedDigitSystemFont(ofSize: max(10, options.fontSize - 2), weight: .regular)
-        updateWidth()
+        let size = max(10, options.fontSize - 2)
+        guard relative != options.relativeNumbers || !options.hasSameTypography(as: self.options)
+            || self.options.wrapLongLines != options.wrapLongLines else { return }
+        self.options = options
+        if numberFont.pointSize != size {
+            numberFont = .monospacedDigitSystemFont(ofSize: size, weight: .regular)
+            measuredDigits = 0
+            updateWidth()
+        }
         needsDisplay = true
     }
 
     private func updateWidth() {
-        let width = (String(lineStarts.count) as NSString).size(withAttributes: [.font: numberFont]).width
+        let digits = String(lineStarts.count)
+        guard digits.count != measuredDigits else { return }
+        measuredDigits = digits.count
+        let width = (digits as NSString).size(withAttributes: [.font: numberFont]).width
         let thickness = max(50, ceil(width) + Self.numberInset * 2 + Self.dotGap + Self.dotSize)
         if ruleThickness != thickness { ruleThickness = thickness }
     }
@@ -59,9 +70,10 @@ final class LineNumberRuler: NSRulerView {
     /// Returns the first line index starting at or after the UTF-16 offset, or
     /// `starts.count` if none remains. This skips wrapped continuations at the
     /// top of the viewport.
-    nonisolated static func firstLine(in starts: [Int], atOrAfter offset: Int) -> Int {
-        var low = 0
-        var high = starts.count
+    nonisolated static func firstLine<Lines: RandomAccessCollection>(in starts: Lines, atOrAfter offset: Int) -> Int
+    where Lines.Index == Int, Lines.Element == Int {
+        var low = starts.startIndex
+        var high = starts.endIndex
         while low < high {
             let middle = low + (high - low) / 2
             if starts[middle] < offset {
@@ -74,8 +86,9 @@ final class LineNumberRuler: NSRulerView {
     }
 
     /// Returns the zero-based logical line containing the UTF-16 offset.
-    nonisolated static func currentLine(in starts: [Int], offset: Int) -> Int {
-        max(0, firstLine(in: starts, atOrAfter: offset + 1) - 1)
+    nonisolated static func currentLine<Lines: RandomAccessCollection>(in starts: Lines, offset: Int) -> Int
+    where Lines.Index == Int, Lines.Element == Int {
+        max(starts.startIndex, firstLine(in: starts, atOrAfter: offset + 1) - 1)
     }
 
     nonisolated static func number(at index: Int, relativeTo current: Int?) -> Int {

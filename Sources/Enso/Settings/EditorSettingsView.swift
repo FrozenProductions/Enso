@@ -2,7 +2,7 @@ import Luminare
 import SwiftUI
 
 struct EditorSettingsView: View {
-    @ObservedObject private var preferences = EditorPreferences.shared
+    @Bindable private var preferences = EditorPreferences.shared
     @State private var fontFamilies: [String?] = [nil]
     @State private var preview: LuauTextView = {
         let editor = LuauTextView(frame: .zero)
@@ -70,5 +70,6 @@ struct EditorSettingsView: View {
         }
         .luminareSliderLayout(.compact)
         .luminareFormSpacing(12)
+        .onDisappear { preferences.flush() }
     }
 }

@@ -6,7 +6,6 @@ struct EditorCard: View {
     static let headerHeight: CGFloat = 32
     let workspace: ScriptWorkspace
     @ObservedObject private var general = Preferences.shared
-    @ObservedObject private var preferences = EditorPreferences.shared
     @State private var notchFrame = CGRect.zero
 
     private var cardShape: AnyShape {
@@ -27,7 +26,7 @@ struct EditorCard: View {
             .frame(maxWidth: .infinity)
             .frame(height: Self.headerHeight)
             .coordinateSpace(name: "scriptHeader")
-            EditorScrollView(editor: workspace.editor, options: preferences.options)
+            EditorScrollView(editor: workspace.editor, options: workspace.preferences.documentOptions)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
                 .overlay(alignment: .top) {
