@@ -17,7 +17,8 @@ struct EditorPanel: View {
         let invalidAttempts = workspace.goToLine.isVisible ? workspace.goToLine.invalidAttempts : 0
         let hasError = noMatches || invalidAttempts > 0
         let resize: Animation? = canAnimate ? .spring(duration: 0.3, bounce: 0.18) : nil
-        ZStack {
+        let drop: Animation? = canAnimate ? .easeInOut(duration: 0.38) : nil
+        VStack(spacing: 0) {
             if isVisible {
                 VStack(spacing: 0) {
                     if isFinding {
@@ -45,8 +46,25 @@ struct EditorPanel: View {
                 .padding(.top, NotchDrop.gap)
                 .transition(.notchDrop(width: notchWidth))
             }
+            if let deadline = workspace.savedNoticeDeadline {
+                Label("Saved", systemImage: "checkmark")
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .padding(.top, NotchDrop.gap)
+                    .transition(.notchDrop(width: notchWidth))
+                    .allowsHitTesting(false)
+                    .task(id: deadline) {
+                        do { try await Task.sleep(until: deadline, clock: .continuous) }
+                        catch { return }
+                        if workspace.savedNoticeDeadline == deadline {
+                            workspace.savedNoticeDeadline = nil
+                        }
+                    }
+            }
         }
-        .animation(canAnimate ? .easeInOut(duration: 0.38) : nil, value: isVisible)
+        .animation(drop, value: isVisible)
+        .animation(drop, value: workspace.savedNoticeDeadline != nil)
         .animation(resize, value: isFinding)
         .animation(resize, value: search.isReplacing)
         .keyframeAnimator(initialValue: CGFloat.zero, trigger: noMatches ? 1 : invalidAttempts) { content, offset in

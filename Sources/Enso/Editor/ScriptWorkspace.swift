@@ -13,7 +13,8 @@ final class ScriptWorkspace {
     let goToLine: GoToLine
     private let library: ScriptStore
     private var store: ScriptStore
-    private let preferences: EditorPreferences
+    let preferences: EditorPreferences
+    var savedNoticeDeadline: ContinuousClock.Instant?
     weak var window: NSWindow?
     var onCloseAfterSaving: (() -> Void)?
     /// The baseline for detecting edits and checking for changes on disk. A new
@@ -77,6 +78,7 @@ final class ScriptWorkspace {
             setTitle(title)
         }
         self.store = store
+        savedNoticeDeadline = nil
         naming = nil
         hasChosenName = file != nil
         search.close()
@@ -169,7 +171,8 @@ final class ScriptWorkspace {
         if preferences.options.closeAfterSaving {
             if let onCloseAfterSaving { onCloseAfterSaving() } else { window?.performClose(nil) }
         } else {
-            focus()
+            window?.makeFirstResponder(editor)
+            savedNoticeDeadline = .now + .milliseconds(1500)
         }
     }
 

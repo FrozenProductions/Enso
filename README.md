@@ -36,7 +36,7 @@ Use your own path if you installed Enso somewhere else.
 ## Write your first script
 
 1. On the home wheel, choose **Scripts → Create Script**. If the wheel is hidden, press your shortcut to show it.
-2. Type `print("Hello, world!")` and press **⌘S**. Enter a name such as `Hello` and choose **Save**.
+2. Type `print("Hello, world!")` and press **⌘S**. Enter a name such as `Hello` and choose **Save**. To keep editing after this and future saves, uncheck **Close editor after saving** before you save.
 3. By default, the editor closes and returns you to **Scripts**. Choose **View Scripts → Hello → Open** to edit your file again.
 
 Prefer the keyboard? Use **Tab** or **⇧Tab** to move around the wheel and **Return** or **Space** to select. **Esc** backs out of a script’s actions or dismisses the wheel. Enso keeps listening for your shortcut until you choose **Quit**.

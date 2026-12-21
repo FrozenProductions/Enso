@@ -31,18 +31,27 @@ private final class SaveTestWindow: NSWindow {
                 workspace.editor.insertText("one", replacementRange: workspace.editor.selectedRange())
                 workspace.save()
                 #expect(workspace.naming == .save)
+                window.makeFirstResponder(nil)
                 workspace.commitName(save: true)
                 // The UI save defers closing until the name popover has dismissed.
                 await withCheckedContinuation { continuation in
                     DispatchQueue.main.async { continuation.resume() }
                 }
                 #expect(window.closeCount == (enabled ? 1 : 0))
+                #expect((workspace.savedNoticeDeadline != nil) == !enabled)
+                if !enabled { #expect(window.firstResponder === workspace.editor) }
+                let firstDeadline = workspace.savedNoticeDeadline
                 #expect(!workspace.canSave)
                 let url = store.directory.appending(component: workspace.name + ".luau")
                 #expect(try store.read(url) == "one")
                 workspace.editor.insertText("two", replacementRange: NSRange(location: 0, length: 3))
+                window.makeFirstResponder(nil)
                 workspace.save()
                 #expect(window.closeCount == (enabled ? 2 : 0))
+                if !enabled {
+                    #expect(window.firstResponder === workspace.editor)
+                    #expect(workspace.savedNoticeDeadline != firstDeadline)
+                }
                 #expect(!workspace.canSave)
                 #expect(try store.read(url) == "two")
             }

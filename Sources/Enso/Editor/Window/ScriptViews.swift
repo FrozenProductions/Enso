@@ -38,7 +38,7 @@ struct ScriptNotch: View {
                 set: { if !$0 { workspace.cancelNaming() } }
             ), arrowEdge: .bottom
         ) {
-            ScriptNamePopover(workspace: workspace)
+            ScriptNamePopover(workspace: workspace, preferences: workspace.preferences)
         }
         .padding(.horizontal, 96)
     }
@@ -70,6 +70,7 @@ struct NotchShape: Shape {
 
 private struct ScriptNamePopover: View {
     @Bindable var workspace: ScriptWorkspace
+    @ObservedObject var preferences: EditorPreferences
     @FocusState private var focused: Bool
 
     private var actionWidth: CGFloat { workspace.naming == .copy ? 106 : 82 }
@@ -131,6 +132,11 @@ private struct ScriptNamePopover: View {
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .frame(height: 28)
+            if !renameOnly {
+                Toggle("Close editor after saving", isOn: $preferences.options.closeAfterSaving)
+                    .toggleStyle(.checkbox)
+                    .help("This also changes the setting in Settings → Editor.")
+            }
         }
         .luminareCornerRadius(10)
         .luminareMinHeight(28)
