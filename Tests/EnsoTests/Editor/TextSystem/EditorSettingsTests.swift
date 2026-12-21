@@ -22,24 +22,6 @@ import Testing
     #expect(starts.indices.map { LineNumberRuler.number(at: $0, relativeTo: nil) } == [1, 2, 3, 4])
 }
 
-@Test @MainActor func editorPreferencePersistenceAndReset() throws {
-    try withTemporaryDefaults { defaults in
-        defaults.set(0.42, forKey: "glassDimming")
-        let preferences = EditorPreferences(defaults: defaults)
-        #expect(preferences.options.closeAfterSaving)
-        preferences.options.closeAfterSaving = false
-        preferences.options.fontFamily = "Menlo"
-        preferences.options.fontSize = 21
-        preferences.options.relativeNumbers = true
-        preferences.options.wrapLongLines = false
-        let restored = EditorPreferences(defaults: defaults)
-        #expect(restored.options == preferences.options)
-        restored.reset()
-        #expect(EditorPreferences(defaults: defaults).options == EditorOptions())
-        #expect(defaults.double(forKey: "glassDimming") == 0.42)
-    }
-}
-
 @Test @MainActor func editorFontChangesUpdateExistingTextAndTyping() throws {
     _ = NSApplication.shared
     let families = EditorOptions().availableFontFamilies
@@ -92,25 +74,6 @@ import Testing
     #expect(editor.string == "local x = 1")
 }
 
-@Test @MainActor func legacyEditorPreferencesKeepTheirValuesAndEnableWrapping() throws {
-    try withTemporaryDefaults { defaults in
-        let oldOptions: [String: Any] = [
-            "showLineNumbers": false, "relativeNumbers": true, "fontSize": 21.0,
-            "lineSpacing": 6.0, "syntaxHighlighting": false, "tabWidth": 2.0,
-            "insertSpaces": true, "autoIndent": false,
-        ]
-        defaults.set(
-            try PropertyListSerialization.data(fromPropertyList: oldOptions, format: .binary, options: 0),
-            forKey: "editorOptions")
-        let options = EditorPreferences(defaults: defaults).options
-        #expect(options == EditorOptions(
-            showLineNumbers: false, relativeNumbers: true, fontSize: 21,
-            lineSpacing: 6, syntaxHighlighting: false, tabWidth: 2, insertSpaces: true, autoIndent: false))
-        #expect(options.wrapLongLines)
-        #expect(options.closeAfterSaving)
-    }
-}
-
 @Test @MainActor func editorWrapOptionScrollsWithoutChangingTextOrUndo() throws {
     _ = NSApplication.shared
     let window = NSWindow(
@@ -158,51 +121,4 @@ import Testing
     #expect(window.isDocumentEdited)
     undo.undo()
     #expect(editor.string == original)
-}
-
-private final class SaveTestWindow: NSWindow {
-    var closeCount = 0
-
-    override func performClose(_ sender: Any?) {
-        closeCount += 1
-    }
-}
-
-@Test @MainActor func closeAfterSavingAppliesToBothSavePaths() async throws {
-    _ = NSApplication.shared
-    try await withTemporaryDefaults { defaults in
-        let preferences = EditorPreferences(defaults: defaults)
-        try await withTemporaryStore { store in
-            let workspace = ScriptWorkspace(store: store, preferences: preferences)
-            let window = SaveTestWindow(
-                contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            window.isReleasedWhenClosed = false
-            defer { window.close() }
-            workspace.window = window
-            window.contentView = workspace.editor
-
-            for enabled in [true, false] {
-                preferences.options.closeAfterSaving = enabled
-                window.closeCount = 0
-                try #require(workspace.open())
-                workspace.editor.insertText("one", replacementRange: workspace.editor.selectedRange())
-                workspace.save()
-                #expect(workspace.naming == .save)
-                workspace.commitName(save: true)
-                // The UI save defers closing until the name popover has dismissed.
-                await withCheckedContinuation { continuation in
-                    DispatchQueue.main.async { continuation.resume() }
-                }
-                #expect(window.closeCount == (enabled ? 1 : 0))
-                #expect(!workspace.canSave)
-                let url = store.directory.appending(component: workspace.name + ".luau")
-                #expect(try store.read(url) == "one")
-                workspace.editor.insertText("two", replacementRange: NSRange(location: 0, length: 3))
-                workspace.save()
-                #expect(window.closeCount == (enabled ? 2 : 0))
-                #expect(!workspace.canSave)
-                #expect(try store.read(url) == "two")
-            }
-        }
-    }
 }

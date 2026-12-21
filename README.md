@@ -101,6 +101,8 @@ Enso remembers your custom order and adds new scripts after the ones you’ve ar
 
 ## Build from source
 
+See the [source map](ORGANIZATION.md) to find each feature and its tests.
+
 You’ll need macOS 14 or newer and Xcode Command Line Tools with Swift 6.2 or newer.
 
 ```bash

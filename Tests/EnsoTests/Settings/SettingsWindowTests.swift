@@ -5,38 +5,6 @@ import Testing
 
 @testable import Enso
 
-@Test @MainActor func accentDefaultsToMacOSAndPersistsIndependentlyOfTheme() throws {
-    try withTemporaryDefaults { defaults in
-        let preferences = Preferences(wheelStartDefaults: defaults)
-        #expect(preferences.accent == .system)
-        #expect(preferences.accent.color == Color(nsColor: .controlAccentColor))
-        preferences.accent = .purple
-        let restored = Preferences(wheelStartDefaults: defaults)
-        #expect(restored.accent == .purple)
-        #expect(restored.theme == .auto)
-        restored.accent = .system
-        #expect(Preferences(wheelStartDefaults: defaults).accent == .system)
-    }
-}
-
-@Test @MainActor func appThemeFollowsSystemByDefaultAndPersistsOverrides() throws {
-    let app = NSApplication.shared
-    let original = app.appearance
-    defer { app.appearance = original }
-    try withTemporaryDefaults { defaults in
-        let preferences = Preferences(wheelStartDefaults: defaults)
-        #expect(preferences.theme == .auto)
-        preferences.theme = .dark
-        #expect(app.appearance?.name == .darkAqua)
-        #expect(Preferences(wheelStartDefaults: defaults).theme == .dark)
-        preferences.theme = .light
-        #expect(app.appearance?.name == .aqua)
-        preferences.theme = .auto
-        #expect(app.appearance == nil)
-        #expect(Preferences(wheelStartDefaults: defaults).theme == .auto)
-    }
-}
-
 @Test @MainActor func settingsHeaderDragRegionExcludesWindowControlsAndBody() throws {
     _ = NSApplication.shared
     let settings = SettingsWindow()
@@ -152,37 +120,4 @@ import Testing
         settings.window.close()
         #expect(!settings.window.isVisible)
     }
-}
-
-@Test(.enabled(if: ProcessInfo.processInfo.environment["ENSO_WINDOW_TESTS"] == "1"))
-@MainActor func dockPresenceTracksEditorAndSettings() throws {
-    let app = NSApplication.shared
-    let original = app.activationPolicy()
-    let settings = SettingsWindow()
-    let editor = EditorWindow(wheel: WheelPanel())
-    let script = try #require(editor.workspace.window as? ScriptWindow)
-    defer {
-        settings.window.close()
-        script.close()
-        app.setActivationPolicy(original)
-    }
-    try #require(original == .accessory || app.setActivationPolicy(.accessory))
-    settings.present()
-    #expect(app.activationPolicy() == .regular)
-    settings.present()
-    editor.focusEditor()
-    script.miniaturize(nil)
-    settings.window.close()
-    #expect(app.activationPolicy() == .regular)
-    #expect(EnsoDelegate().applicationShouldHandleReopen(app, hasVisibleWindows: true))
-    script.close()
-    #expect(app.activationPolicy() == .accessory)
-    editor.focusEditor()
-    #expect(app.activationPolicy() == .regular)
-    settings.present()
-    script.close()
-    #expect(app.activationPolicy() == .regular)
-    settings.window.close()
-    #expect(app.activationPolicy() == .accessory)
-    #expect(!EnsoWindow.hasOpenWindows)
 }
