@@ -168,8 +168,11 @@ final class WheelPanel: NSPanel {
         let previous = navigation
         refresh?.cancel()
         let initial = returning ? WheelStartScreen.home : (start ?? Preferences.shared.wheelStartScreen)
-        navigation = WheelNavigation(startingAt: initial) { library.files }
-        if initial == .scriptList { reloadScripts(force: false, startingAtLibrary: true) }
+        navigation = WheelNavigation()
+        if initial == .scriptList {
+            navigation.showScripts(library.files)
+            reloadScripts(force: false, startingAtLibrary: true)
+        }
         let animate = !returning && motion.duration > 0
         navigation.isPresented = !animate
         alphaValue = 1

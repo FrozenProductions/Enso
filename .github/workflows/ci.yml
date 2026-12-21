@@ -43,9 +43,7 @@ jobs:
         with:
           ref: ${{ matrix.revision }}
           persist-credentials: false
-      - name: Run non-graphical tests
-        env:
-          ENSO_WINDOW_TESTS: '0'
+      - name: Run tests
         # AppKit focus and debounce tests share the application's main run loop.
         run: swift test --force-resolved-versions --no-parallel
 

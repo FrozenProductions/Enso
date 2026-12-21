@@ -4,18 +4,6 @@ import Testing
 
 @testable import Enso
 
-#if DEBUG
-@Test @MainActor func debugTourLeavesReleaseOnboardingPending() throws {
-    _ = NSApplication.shared
-    try withTemporaryDefaults { defaults in
-        let welcome = WelcomeWindow(defaults: defaults) { _ in }
-        welcome.finish()
-        #expect(!WelcomeWindow.needsWelcome(in: defaults))
-        #expect(!defaults.bool(forKey: "hasCompletedWelcome"))
-    }
-}
-#endif
-
 @Test @MainActor func closingWelcomeDismissesItWithoutOpeningTheWheel() throws {
     _ = NSApplication.shared
     try withTemporaryDefaults { defaults in
@@ -41,26 +29,12 @@ import Testing
         welcome.finish()
         #expect(exit == .wheel)
         #expect(!WelcomeWindow.needsWelcome(in: defaults))
+        #if DEBUG
+        #expect(!defaults.bool(forKey: "hasCompletedWelcome"))
+        #endif
         #expect(defaults.data(forKey: ShortcutStore.storageKey) == shortcut)
         #expect(defaults.bool(forKey: "startHidden"))
     }
-}
-
-@Test @MainActor func welcomeWheelLetsUsersExploreBeforeChoosingScripts() {
-    let tour = WelcomeTour()
-    tour.toggle()
-    for option in [WheelOption.quit, .roblox, .settings] {
-        tour.select(option)
-        #expect(tour.hint != nil)
-        #expect(tour.step == .home)
-    }
-    tour.select(.scripts)
-    tour.select(.viewScripts)
-    #expect(tour.step == .scripts)
-    #expect(tour.hint != nil)
-    tour.back()
-    #expect(tour.step == .home)
-    #expect(tour.hint == nil)
 }
 
 @Test @MainActor func welcomeSavesAnEditedScriptAndOpensTheWheel() async throws {

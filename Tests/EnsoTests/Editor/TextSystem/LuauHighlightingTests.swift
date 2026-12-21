@@ -85,33 +85,6 @@ private func tokenColors(_ tokens: [LuauLexer.Token], length: Int) -> [LuauLexer
     #expect(color(18) == keyword)
 }
 
-// Run alone with ENSO_BENCHMARKS=1 swift test --filter benchmarkLuauEdits.
-@Test(.enabled(if: ProcessInfo.processInfo.environment["ENSO_BENCHMARKS"] == "1"))
-func benchmarkLuauEdits() {
-    let source = NSMutableString(string: String(repeating: "local count = math.floor(123) -- value\n", count: 10_000))
-    let offset = 0
-    var cache = LuauHighlighting()
-    _ = cache.update(source, edit: nil, enabled: true)
-    func measure(incremental: Bool, iterations: Int) -> Duration {
-        var count = 0
-        let elapsed = ContinuousClock().measure {
-            for i in 0..<iterations {
-                let range = NSRange(location: offset, length: i % 2)
-                let replacement = range.length == 0 ? "x" : ""
-                source.replaceCharacters(in: range, with: replacement)
-                let edited = NSRange(location: offset, length: replacement.utf16.count)
-                let edit = LuauHighlighting.Edit(range: edited, delta: edited.length - range.length)
-                count += cache.update(source, edit: incremental ? edit : nil, enabled: true).tokens.count
-            }
-        }
-        #expect(count > 0)
-        return elapsed / iterations
-    }
-    let full = measure(incremental: false, iterations: 6)
-    let incremental = measure(incremental: true, iterations: 200)
-    print("BENCH 10,000 lines, offset 0, mean lexer and line index per edit, full \(full), incremental \(incremental)")
-}
-
 @Test func lineIndexMatchesRebuildAfterPastesAndUndo() {
     var seed: UInt64 = 731
     func pick(_ count: Int) -> Int {

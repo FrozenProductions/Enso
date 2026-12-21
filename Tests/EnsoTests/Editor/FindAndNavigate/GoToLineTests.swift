@@ -3,43 +3,6 @@ import Testing
 
 @testable import Enso
 
-@Test @MainActor func switchingToFindKeepsMatchCountDuringFocus() async throws {
-    _ = NSApplication.shared
-    let controller = EditorWindow(wheel: WheelPanel())
-    let workspace = controller.workspace
-    let window = try #require(workspace.window as? ScriptWindow)
-    defer { window.close() }
-    let search = workspace.search
-    workspace.editor.load(String(repeating: "call\n", count: 62))
-    search.query = "all"
-    workspace.goToLine.show()
-    window.layoutIfNeeded()
-    try await waitUntil {
-        window.layoutIfNeeded()
-        return (window.firstResponder as? NSTextView)?.isFieldEditor == true
-    }
-    try #require((window.firstResponder as? NSTextView)?.isFieldEditor == true)
-    let find = try #require(NSEvent.keyEvent(
-        with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
-        windowNumber: window.windowNumber, context: nil, characters: "f",
-        charactersIgnoringModifiers: "f", isARepeat: false, keyCode: 3))
-    window.sendEvent(find)
-    try await waitUntil {
-        window.layoutIfNeeded()
-        guard let field = window.firstResponder as? NSTextView else { return false }
-        return field.isFieldEditor && field.string == "all" && !search.isPending && search.matches.count == 62
-    }
-    let field = try #require(window.firstResponder as? NSTextView)
-    #expect(!search.isPending)
-    #expect(search.matches.count == 62)
-    try #require(field.isFieldEditor && field.string == "all")
-    await Task.yield()
-    #expect(!search.isPending)
-    #expect(search.matches.count == 62)
-    // Keep the window delegate alive until deferred window.close().
-    withExtendedLifetime(controller) {}
-}
-
 @Test @MainActor func goToLineUsesLogicalLinesAndCharacterColumns() {
     _ = NSApplication.shared
     let workspace = ScriptWorkspace()

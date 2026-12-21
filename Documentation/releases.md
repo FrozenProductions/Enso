@@ -8,7 +8,7 @@
 
 | Event | Result |
 | --- | --- |
-| Branch push touching a `.swift` file | Runs the non-graphical suite for the pushed revisions on macOS 26. A docs-only branch push skips it. |
+| Branch push touching a `.swift` file | Runs the test suite for the pushed revisions on macOS 26. A docs-only branch push skips it. |
 | New version tag | Tests the tagged revision, validates the tag format, builds the app, and publishes a release. |
 | Manual dispatch on a tag with `replace_assets` enabled | Rebuilds and replaces downloads on an existing release. |
 
@@ -16,7 +16,7 @@
 
 1. Choose a version higher than the published one. The workflow accepts two or three numeric components with an optional leading `v`, such as `v1.5` or `v1.5.1`. It validates the format. Check the version increase yourself.
 2. Commit a nonempty `ReleaseNotes/<tag>.md` with that exact tag spelling. See [v1.4](../ReleaseNotes/v1.4.md) for an example. If the file is absent or empty, CI asks GitHub to generate the notes.
-3. Run the [test suite](development.md#testing), including graphical checks for window changes. Rehearse the bundle build locally with the proposed numeric version. These commands rebuild the local bundle without publishing.
+3. Run the [test suite](development.md#testing), including [manual checks](development.md#manual-checks-by-change) for window changes. Rehearse the bundle build locally with the proposed numeric version. These commands rebuild the local bundle without publishing.
 
 ```sh
 make build VERSION=1.5 SWIFT_FLAGS=--force-resolved-versions

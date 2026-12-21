@@ -6,7 +6,7 @@ final class LineNumberRuler: NSRulerView {
     private static let numberInset: CGFloat = 8
     override var isFlipped: Bool { true }
     private var lineStarts: LuauLineIndex { (clientView as? LuauTextView)?.lineStarts ?? LuauLineIndex() }
-    private(set) var matchLines = Set<Int>()
+    private var matchLines = Set<Int>()
     var currentMatch: Int? { didSet { needsDisplay = true } }
     private var options = EditorOptions()
     private var relative: Bool { options.relativeNumbers }

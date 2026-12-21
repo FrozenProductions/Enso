@@ -98,4 +98,4 @@ Automatic update checks are on by default. To enable **Automatically install upd
 
 ### Tests
 
-Run `swift test --no-parallel` on macOS. See [testing](Documentation/development.md#testing) for the CI command, window tests, and highlighting benchmark.
+Run `swift test --no-parallel` on macOS. See [testing](Documentation/development.md#testing) for the CI command and manual window checks.

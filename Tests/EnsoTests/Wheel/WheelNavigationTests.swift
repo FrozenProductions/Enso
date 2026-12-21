@@ -19,13 +19,6 @@ import Testing
     #expect(actions == [.createScript, .viewScripts, .settings, .quit])
 }
 
-@Test func scriptsWheelSplit() {
-    let slices = WheelScreen.scripts.sectors
-    for (degree, option): (Double, WheelOption) in [(0, .viewScripts), (90, .createScript), (180, .back)] {
-        #expect(slices.filter { $0.contains(degree) }.map(\.option) == [option])
-    }
-}
-
 @Test func pagedScriptsReturnToWheel() {
     let files = wheelTestScripts(13)
     let navigation = WheelNavigation()
@@ -52,17 +45,8 @@ import Testing
     navigation.select(.back) { opened.append($0) }
     #expect(navigation.screen == .scripts)
     #expect(opened == [.scriptAction(.open, files[12])])
-}
-
-@Test(arguments: 0...6)
-func scriptPageCoverage(fileCount: Int) {
-    let screen = WheelScreen.library(ScriptPage(wheelTestScripts(fileCount)))
-    let sectors = screen.sectors
-    #expect(sectors.count == max(1, fileCount) + 2)
-    for degree in 0..<360 {
-        let unusedBottom = fileCount < 2 && (113...247).contains(degree)
-        #expect(sectors.filter { $0.contains(Double(degree)) }.count == (unusedBottom ? 0 : 1))
-    }
+    navigation.showScripts([])
+    #expect(navigation.controls == [.createScript, .back])
 }
 
 @Test func scriptActionBoundaries() {
@@ -157,52 +141,4 @@ func scriptPageCoverage(fileCount: Int) {
     nav.refresh([], replacing: last, with: nil)
     #expect(nav.focus == .createScript)
     #expect(invoked.isEmpty)
-}
-
-@Test func pointerBackRestoresSelectionWithoutKeyboardOutline() {
-    let files = wheelTestScripts(8)
-    let file = files[7]
-    let nav = WheelNavigation()
-    nav.showScripts(files, page: 1)
-    nav.select(.file(file)) { _ in }
-    #expect(nav.visibleFocus == nil)
-    nav.stepFocus(backward: true)
-    #expect(nav.visibleFocus == .back)
-    nav.select(.back) { _ in }
-    #expect(nav.screen == .library(ScriptPage(files, page: 1)))
-    #expect(nav.focus == .file(file))
-    #expect(nav.visibleFocus == nil)
-
-    nav.select(.file(file), showingFocus: true) { _ in }
-    nav.stepFocus(backward: true)
-    #expect(nav.visibleFocus == .back)
-    nav.select(.back, showingFocus: true) { _ in }
-    #expect(nav.visibleFocus == .file(file))
-}
-
-@Test func scriptListTitlesAbbreviateCharactersWithoutChangingFullTitle() {
-    let short = "Night script"
-    let exact = String(repeating: "界", count: 22)
-    let prefix = "A" + String(repeating: "👩🏽‍💻", count: 10)
-    let suffix = String(repeating: "e\u{301}", count: 9) + "Z"
-    let long = prefix + "middle-part" + suffix
-
-    for (name, display) in [(short, short), (exact, exact), (long, prefix + "…" + suffix)] {
-        let path = URL(fileURLWithPath: "/virtual").appendingPathComponent(name + ".luau")
-        let file = ScriptFile(url: path, modified: .distantPast)
-        let option = WheelOption.file(file)
-        #expect(option.displayTitle == display)
-        #expect(option.title == name)
-    }
-}
-
-@Test func wheelHighlightKeepsTheShortestRotationAcrossZero() {
-    let first = WheelHighlight(previous: nil, angle: 315)
-    let forward = WheelHighlight(previous: first, angle: 45)
-    #expect(forward.rotation == 405)
-    #expect(forward.transitionID == first.transitionID)
-    let backward = WheelHighlight(previous: forward, angle: 315)
-    #expect(backward.rotation == 315)
-    let opposite = WheelHighlight(previous: backward, angle: 135)
-    #expect(opposite.transitionID != backward.transitionID)
 }

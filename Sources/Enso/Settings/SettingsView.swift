@@ -2,7 +2,7 @@ import Luminare
 import SwiftUI
 
 struct SettingsView: View {
-    enum Pane: LuminareTabItem, CaseIterable {
+    private enum Pane: LuminareTabItem, CaseIterable {
         case general, appearance, shortcutAndStartup, editor, about
 
         var id: Self { self }

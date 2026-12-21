@@ -3,12 +3,11 @@ import Testing
 
 @testable import Enso
 
-private let scripts = (0...ScriptPage.capacity).map {
-    ScriptFile(url: URL(fileURLWithPath: "/script\($0).luau"), modified: .distantPast)
-}
+private let scripts = wheelTestScripts(ScriptPage.capacity + 1)
 
 @Test func reorderPreviewsInsertionAndSavesOnDrop() {
-    let navigation = WheelNavigation(startingAt: .scriptList) { scripts }
+    let navigation = WheelNavigation()
+    navigation.showScripts(scripts)
     navigation.dragScript(scripts[0], to: .file(scripts[2]), at: .zero)
     let expected = [scripts[1], scripts[2], scripts[0]] + scripts.dropFirst(3)
     #expect(navigation.files == expected)
@@ -20,7 +19,8 @@ private let scripts = (0...ScriptPage.capacity).map {
 }
 
 @Test func dragToPartialLastPageAndCancel() {
-    let navigation = WheelNavigation(startingAt: .scriptList) { scripts }
+    let navigation = WheelNavigation()
+    navigation.showScripts(scripts)
     navigation.dragScript(scripts[1], to: .next, at: .zero)
     #expect(navigation.reorder?.canDrop == false)
     #expect(navigation.turnDragPage())

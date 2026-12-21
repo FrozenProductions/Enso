@@ -130,6 +130,21 @@ private func makeDirtyWorkspace(store: ScriptStore) async throws -> (
     }
 }
 
+@Test @MainActor func conflictingSaveLeavesOriginalFilenameAndDraftIntact() async throws {
+    _ = NSApplication.shared
+    try await withTemporaryStore { store in
+        let (workspace, _, url, _, _) = try await makeDirtyWorkspace(store: store)
+        workspace.beginNaming(.rename)
+        workspace.proposedName = "Night"
+        try "external".write(to: url, atomically: true, encoding: .utf8)
+        await workspace.commitName(save: true)
+        #expect(workspace.nameError == ScriptStore.Failure.changed.errorDescription)
+        #expect(workspace.blocksTrash(of: url))
+        #expect(workspace.editor.string == "draft")
+        #expect(try store.read(url) == "external")
+    }
+}
+
 @Test @MainActor func saveAfterRenameDetectsExternalChanges() async throws {
     _ = NSApplication.shared
     try await withTemporaryStore { store in

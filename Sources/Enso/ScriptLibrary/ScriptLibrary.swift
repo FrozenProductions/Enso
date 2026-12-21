@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// The wheel reads an immutable value while the next disk operation is in flight.
 @MainActor
@@ -49,12 +48,6 @@ final class ScriptLibrary {
             // In-place edits need not touch the directory. Bound reuse even if its date is unchanged.
             if !force, let date, snapshot.directoryDate == date, let scanned = snapshot.scannedAt,
                scanned.duration(to: .now) < .seconds(5) { return }
-            let log = OSSignposter(subsystem: "frozenproductions.enso", category: "ScriptLibrary")
-            let interval = log.beginInterval("Scan library")
-            defer {
-                let count = snapshot.files.count
-                log.endInterval("Scan library", interval, "Files: \(count)")
-            }
             snapshot = Snapshot(files: try store.list(), directoryDate: date, scannedAt: .now)
         }.value
     }
@@ -96,8 +89,8 @@ final class ScriptLibrary {
         }
     }
 
-    func rename(_ url: URL, to name: String) async throws -> URL {
-        try await change(replacing: url) { try $0.rename(url, to: name) }
+    func rename(_ url: URL, to name: String, original: String) async throws -> URL {
+        try await change(replacing: url) { try $0.rename(url, to: name, original: original) }
     }
 
     private func change(replacing url: URL?, write: @escaping @Sendable (ScriptStore) throws -> URL) async throws -> URL {

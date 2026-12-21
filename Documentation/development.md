@@ -26,10 +26,10 @@ Finishing or skipping the tour opens the home wheel. On subsequent launches, **S
 
 ## Testing
 
-From the repository root, run the same non-graphical checks as [CI](../.github/workflows/ci.yml).
+From the repository root, run the same checks as [CI](../.github/workflows/ci.yml).
 
 ```sh
-ENSO_WINDOW_TESTS=0 swift test --force-resolved-versions --no-parallel
+swift test --force-resolved-versions --no-parallel
 ```
 
 AppKit focus and delayed search updates share the main run loop. Keep the suite serial for reproducible results. For a quick iteration, filter by a Swift Testing function name.
@@ -37,20 +37,6 @@ AppKit focus and delayed search updates share the main run loop. Keep the suite 
 ```sh
 swift test --filter customOrderSurvivesEditsAndRename
 ```
-
-For changes to menus, windows, keyboard focus, or Dock presence, use a logged-in graphical macOS session. Let the tests control focus while they run.
-
-```sh
-ENSO_WINDOW_TESTS=1 swift test --no-parallel
-```
-
-For lexer or line-index changes, run the [highlighting benchmark](../Tests/EnsoTests/Editor/TextSystem/LuauHighlightingTests.swift) alone.
-
-```sh
-ENSO_BENCHMARKS=1 swift test --filter benchmarkLuauEdits
-```
-
-The `BENCH` line compares mean full and incremental processing time per edit in a 10,000-line document. Compare runs on the same machine and build configuration. The test checks that tokens were produced, so a passing result alone says little about speed.
 
 ### Writing tests
 
@@ -66,6 +52,9 @@ Use Swift Testing with `@testable import Enso`. Follow the [source map](architec
 | --- | --- |
 | Wheel | With seven test files, drag across a page boundary. Cancel once with Esc, then commit and reopen the list to check persistence. |
 | Editor | Save a draft, reopen it, edit it externally, then try saving local changes. Verify that saving a copy preserves both versions. |
+| Focus and menus | Open a script from the wheel and type immediately after the animation. Check ⌘F, ⌘A in Find, ⌘G, ⇧⌘S, and ⌘W with Settings in front. |
+| Settings | Open and close Settings twice from the wheel. Check that the wheel returns and accepts clicks. Repeat with return disabled. With the wheel already open, closing Settings should keep its page. |
+| Motion and haptics | With haptics enabled, move across sectors. Check for one tick per crossing and none over disabled arrows. Try again with Reduce Motion enabled. |
 | Windows | Open the editor, choose **Enso → Settings…**, then minimize the editor. Close Settings. The Dock icon should remain until you restore and close the editor. |
 | Search | Search within a selection, edit the text, then close and reopen Find. Check that the old selection limit is gone. |
 

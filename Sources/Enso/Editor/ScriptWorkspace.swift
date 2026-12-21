@@ -141,7 +141,7 @@ final class ScriptWorkspace {
             if naming == .rename && (!save || url != nil) {
                 let target: URL
                 if let url {
-                    target = try await store.rename(url, to: proposedName)
+                    target = try await store.rename(url, to: proposedName, original: original)
                     self.url = target
                 } else {
                     // A draft can have a name before its first write.

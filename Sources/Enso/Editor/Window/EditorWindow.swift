@@ -11,8 +11,8 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     let workspace: ScriptWorkspace
     private let backdrop = NSHostingView(rootView: EnsoGlass(shape: RoundedRectangle(cornerRadius: 16)))
 
-    init(wheel: WheelPanel, store: ScriptStore? = nil) {
-        workspace = ScriptWorkspace(store: store)
+    init(wheel: WheelPanel) {
+        workspace = ScriptWorkspace()
         self.wheel = wheel
         let size = NSSize(width: 840, height: 560)
         window = ScriptWindow(

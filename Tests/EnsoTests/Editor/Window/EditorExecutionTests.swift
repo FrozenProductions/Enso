@@ -15,6 +15,8 @@ import Testing
             return .save("Example")
         } send: { script in
             #expect(!workspace.canExecute)
+            workspace.beginNaming(.rename)
+            #expect(workspace.naming == nil)
             let saved = try store.read(store.directory.appending(component: "Example.luau"))
             #expect(saved == script)
             sent.append(script)

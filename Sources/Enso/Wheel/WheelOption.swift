@@ -51,7 +51,7 @@ struct ScriptPage: Hashable {
 
 /// A sector measured clockwise in degrees from twelve o’clock. It includes
 /// its starting edge and excludes its ending edge so adjacent hits are unambiguous.
-struct WheelSlice: Equatable {
+struct WheelSlice {
     let option: WheelOption
     let center: Double
     let width: Double
@@ -126,12 +126,6 @@ final class WheelNavigation {
     var focus: WheelOption?
     var showsFocus = false
     var visibleFocus: WheelOption? { showsFocus ? focus : nil }
-
-    init(startingAt start: WheelStartScreen = .home, loadScripts: () throws -> [ScriptFile] = { [] }) {
-        if start == .scriptList, let scripts = try? loadScripts() {
-            showScripts(scripts)
-        }
-    }
 
     func fallbackToHome() {
         screen = .main

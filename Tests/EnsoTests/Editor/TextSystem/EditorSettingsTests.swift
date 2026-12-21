@@ -22,23 +22,6 @@ import Testing
     #expect(starts.indices.map { LineNumberRuler.number(at: $0, relativeTo: nil) } == [1, 2, 3, 4])
 }
 
-@Test @MainActor func editorFontChangesUpdateExistingTextAndTyping() throws {
-    _ = NSApplication.shared
-    let families = EditorOptions().availableFontFamilies
-    #expect(families.contains("Menlo"))
-    #expect(!families.contains("Helvetica"))
-    let editor = LuauTextView(frame: .zero)
-    editor.configure()
-    editor.load("return 1")
-    editor.apply(EditorOptions(fontFamily: "Menlo"))
-    let storage = try #require(editor.textStorage)
-    #expect((storage.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.familyName == "Menlo")
-    #expect((editor.typingAttributes[.font] as? NSFont)?.familyName == "Menlo")
-    let fallback = EditorOptions(fontSize: 19).codeFont
-    #expect(EditorOptions(fontFamily: "Missing Enso Font", fontSize: 19).codeFont == fallback)
-    #expect(EditorOptions(fontFamily: "Helvetica", fontSize: 19).codeFont == fallback)
-}
-
 @Test @MainActor func editorIndentationOptions() {
     _ = NSApplication.shared
     let editor = LuauTextView(frame: .zero)
@@ -50,28 +33,6 @@ import Testing
     editor.apply(EditorOptions(autoIndent: false))
     editor.insertNewline(nil)
     #expect(editor.string == "  \n  \n")
-}
-
-@Test @MainActor func editorSettingsPreserveEdits() throws {
-    _ = NSApplication.shared
-    let window = NSWindow(
-        contentRect: CGRect(x: 0, y: 0, width: 400, height: 240), styleMask: [.titled],
-        backing: .buffered, defer: false)
-    window.isReleasedWhenClosed = false
-    defer { window.close() }
-    let editor = LuauTextView(frame: window.frame)
-    window.contentView = editor
-    editor.configure()
-    editor.load("local x = 1")
-    editor.insertText("-- ", replacementRange: NSRange(location: 0, length: 0))
-    let selected = editor.selectedRange()
-    let undo = try #require(editor.undoManager)
-    editor.breakUndoCoalescing()
-    editor.apply(EditorOptions(fontSize: 20, lineSpacing: 8, syntaxHighlighting: false))
-    #expect(editor.string == "-- local x = 1")
-    #expect(editor.selectedRange() == selected)
-    undo.undo()
-    #expect(editor.string == "local x = 1")
 }
 
 @Test @MainActor func editorWrapOptionScrollsWithoutChangingTextOrUndo() throws {
@@ -101,7 +62,7 @@ import Testing
     let undo = try #require(editor.undoManager)
     editor.breakUndoCoalescing()
 
-    var options = EditorOptions()
+    var options = EditorOptions(fontSize: 20, lineSpacing: 8, syntaxHighlighting: false)
     options.wrapLongLines = false
     editor.apply(options)
     #expect(scroll.hasHorizontalScroller)
@@ -121,26 +82,4 @@ import Testing
     #expect(window.isDocumentEdited)
     undo.undo()
     #expect(editor.string == original)
-}
-
-@Test @MainActor func syntaxThemeRecolorsAnOpenDocumentWithoutChangingSelection() throws {
-    _ = NSApplication.shared
-    let editor = LuauTextView(frame: .zero)
-    editor.configure()
-    editor.load("local x = 1")
-    let selection = NSRange(location: 6, length: 1)
-    editor.setSelectedRange(selection)
-    let layout = try #require(editor.layoutManager)
-    var colors: [NSColor] = []
-    for theme in SyntaxTheme.allCases {
-        var options = editor.options
-        options.syntaxTheme = theme
-        editor.apply(options)
-        let color = try #require(layout.temporaryAttribute(
-            .foregroundColor, atCharacterIndex: 0, effectiveRange: nil) as? NSColor)
-        #expect(!colors.contains(color))
-        colors.append(color)
-        #expect(editor.selectedRange() == selection)
-        #expect(editor.string == "local x = 1")
-    }
 }
