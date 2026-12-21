@@ -18,7 +18,7 @@
 | ⌘ + drag | Move a script |
 | Esc | Cancel a drag, go from script actions back to the list, or dismiss the wheel |
 
-To change the global shortcut, click the current combination next to **Settings → General → Toggle Enso**. Press a letter, number, or Space with Command, Option, or Control. You can include Shift. Press Esc to cancel recording.
+To change the global shortcut, click the current combination next to **Settings → Shortcut & Startup → Toggle Enso**. Press a letter, number, or Space with Command, Option, or Control. You can include Shift. Press Esc to cancel recording.
 
 ### Files and windows
 

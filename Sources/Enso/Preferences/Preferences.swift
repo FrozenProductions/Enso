@@ -41,15 +41,15 @@ final class Preferences: ObservableObject {
     @AppStorage var startHidden: Bool
     @AppStorage var returnAfterSettings: Bool
     @AppStorage var wheelStartScreen: WheelStartScreen
-    @AppStorage("wheelPosition") var wheelPosition = Defaults.wheelPosition
-    @AppStorage("wheelSize") var size = Defaults.size
-    @AppStorage("glassDimming") var glassDimming = Defaults.glassDimming
-    @AppStorage("selectionOpacity") var opacity = Defaults.opacity
-    @AppStorage("showLabels") var labels = Defaults.labels
-    @AppStorage("zoomIcons") var zoom = Defaults.zoom
-    @AppStorage("wheelHapticFeedback") var hapticFeedback = Defaults.hapticFeedback
-    @AppStorage("instantKeyboardFocus") var instantKeyboardFocus = Defaults.instantKeyboardFocus
-    @AppStorage("animationDuration") var duration = Defaults.duration
+    @AppStorage var wheelPosition: WheelPosition
+    @AppStorage var size: Double
+    @AppStorage var glassDimming: Double
+    @AppStorage var opacity: Double
+    @AppStorage var labels: Bool
+    @AppStorage var zoom: Bool
+    @AppStorage var hapticFeedback: Bool
+    @AppStorage var instantKeyboardFocus: Bool
+    @AppStorage var duration: Double
 
     init(wheelStartDefaults: UserDefaults? = nil) {
         _accent = AppStorage(wrappedValue: Defaults.accent, "appAccent", store: wheelStartDefaults)
@@ -59,18 +59,33 @@ final class Preferences: ObservableObject {
             wrappedValue: Defaults.returnAfterSettings, "returnAfterSettings", store: wheelStartDefaults)
         _wheelStartScreen = AppStorage(
             wrappedValue: Defaults.wheelStartScreen, "wheelStartScreen", store: wheelStartDefaults)
+        _wheelPosition = AppStorage(wrappedValue: Defaults.wheelPosition, "wheelPosition", store: wheelStartDefaults)
+        _size = AppStorage(wrappedValue: Defaults.size, "wheelSize", store: wheelStartDefaults)
+        _glassDimming = AppStorage(wrappedValue: Defaults.glassDimming, "glassDimming", store: wheelStartDefaults)
+        _opacity = AppStorage(wrappedValue: Defaults.opacity, "selectionOpacity", store: wheelStartDefaults)
+        _labels = AppStorage(wrappedValue: Defaults.labels, "showLabels", store: wheelStartDefaults)
+        _zoom = AppStorage(wrappedValue: Defaults.zoom, "zoomIcons", store: wheelStartDefaults)
+        _hapticFeedback = AppStorage(wrappedValue: Defaults.hapticFeedback, "wheelHapticFeedback", store: wheelStartDefaults)
+        _instantKeyboardFocus = AppStorage(wrappedValue: Defaults.instantKeyboardFocus, "instantKeyboardFocus", store: wheelStartDefaults)
+        _duration = AppStorage(wrappedValue: Defaults.duration, "animationDuration", store: wheelStartDefaults)
     }
 
-    func reset() {
+    func resetAppearance() {
         theme = Defaults.theme
         accent = Defaults.accent
+        glassDimming = Defaults.glassDimming
+        opacity = Defaults.opacity
+    }
+
+    func resetStartup() {
         startHidden = Defaults.startHidden
+    }
+
+    func resetGeneral() {
         returnAfterSettings = Defaults.returnAfterSettings
         wheelStartScreen = Defaults.wheelStartScreen
         wheelPosition = Defaults.wheelPosition
         size = Defaults.size
-        glassDimming = Defaults.glassDimming
-        opacity = Defaults.opacity
         labels = Defaults.labels
         zoom = Defaults.zoom
         hapticFeedback = Defaults.hapticFeedback

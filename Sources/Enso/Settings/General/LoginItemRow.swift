@@ -24,6 +24,7 @@ struct LoginItemRow: View {
                 Text(errorMessage).font(.caption).foregroundStyle(.red).padding(.horizontal, 8)
             }
         }
+        .onAppear { login.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             login.refresh()
         }

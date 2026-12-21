@@ -60,11 +60,15 @@ Choose **Settings → About → Show in Finder** to open the library. Drop exist
 
 | I want to… | In Settings, choose… |
 | --- | --- |
+| Change colors or glass dimming | **Appearance → Theme**, **Accent color**, or **Glass dimming** |
+| Change the global shortcut | **Shortcut & Startup → Toggle Enso** |
 | Keep editing after saving | **Editor → Close editor after saving** and turn it off |
 | Go straight to my files | **General → Open wheel to → Script list** |
 | Show the wheel under the pointer | **General → Wheel position → Cursor** |
-| Launch quietly at sign-in | **General** and enable both **Launch at login** and **Start hidden** |
+| Launch quietly at sign-in | **Shortcut & Startup** and enable both **Launch at login** and **Start hidden** |
 | Check for updates or read release notes | **About → Check for Updates…** or **View Changelog** |
+
+Each reset applies only to its pane. **Reset Update Settings** in **About** turns on automatic checks and turns off automatic installation.
 
 Automatic update checks are on by default. To enable **Automatically install updates** in **About**, leave **Automatically check for updates** on.
 
@@ -74,7 +78,7 @@ Automatic update checks are on by default. To enable **Automatically install upd
 
 **Enso disappeared.** With only the wheel active, Enso stays out of the Dock and ⌘Tab. Press your shortcut or reopen Enso from Applications. To replay the tour, open Settings or the editor and choose **Help → Welcome to Enso…**.
 
-**The shortcut is taken.** If the launch alert appears, quit any older copy of Enso and click **Retry**. During setup, choose **Change shortcut**. Later, use **Settings → General → Toggle Enso**.
+**The shortcut is taken.** If the launch alert appears, quit any older copy of Enso and click **Retry**. During setup, choose **Change shortcut**. Later, use **Settings → Shortcut & Startup → Toggle Enso**.
 
 **A script is missing.** Put the actual file directly in the library. Enso skips hidden files, symbolic links, subfolders, and extensions other than lowercase `.luau`. Reopen **View Scripts** to refresh the list.
 
@@ -82,7 +86,7 @@ Automatic update checks are on by default. To enable **Automatically install upd
 
 **macOS won’t open Enso the first time.** Control-click **Enso.app** in Finder and choose **Open**, or allow it from **System Settings → Privacy & Security → Open Anyway**. If neither works, clear the quarantine flag with `xattr -d com.apple.quarantine /Applications/Enso.app` (use your own path if Enso lives elsewhere) and launch it again.
 
-**Enso doesn’t launch at login.** In **Settings → General**, check for **Approve Enso in Login Items…**. If **Start hidden** is on, press your shortcut to show the wheel.
+**Enso doesn’t launch at login.** In **Settings → Shortcut & Startup**, check for **Approve Enso in Login Items…**. If **Start hidden** is on, press your shortcut to show the wheel.
 
 **Open Roblox fails.** Check that Roblox Player is installed. If it is, try opening it directly to see whether macOS reports a launch error.
 

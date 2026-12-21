@@ -121,3 +121,68 @@ import Testing
         #expect(!settings.window.isVisible)
     }
 }
+
+@Test @MainActor func settingsSidebarListsAllPanesInOrder() {
+    #expect(SettingsView.Pane.allCases.map(\.title) == [
+        "General", "Appearance", "Shortcut & Startup", "Editor", "About",
+    ])
+}
+
+@Test @MainActor func settingsResetsStayWithinTheirPanes() throws {
+    let app = NSApplication.shared
+    let original = app.appearance
+    defer { app.appearance = original }
+    try withTemporaryDefaults { defaults in
+        let preferences = Preferences(wheelStartDefaults: defaults)
+        let editor = EditorPreferences(defaults: defaults)
+        editor.options.closeAfterSaving = false
+        preferences.theme = .dark
+        preferences.accent = .purple
+        preferences.glassDimming = 0.4
+        preferences.opacity = 0.5
+        preferences.startHidden = true
+        preferences.wheelStartScreen = .scriptList
+        preferences.returnAfterSettings = false
+        preferences.wheelPosition = .cursor
+        preferences.size = 480
+        preferences.labels = false
+        preferences.zoom = false
+        preferences.hapticFeedback = true
+        preferences.instantKeyboardFocus = true
+        preferences.duration = 0
+
+        preferences.resetStartup()
+        #expect(!preferences.startHidden)
+        #expect(preferences.theme == .dark)
+        #expect(preferences.wheelStartScreen == .scriptList)
+
+        preferences.startHidden = true
+        preferences.resetAppearance()
+        #expect(preferences.theme == .auto)
+        #expect(preferences.accent == .system)
+        #expect(preferences.glassDimming == 0.65)
+        #expect(preferences.opacity == 0.72)
+        #expect(preferences.startHidden)
+        #expect(preferences.size == 480)
+        #expect(preferences.wheelPosition == .cursor)
+        #expect(!preferences.returnAfterSettings)
+
+        preferences.accent = .pink
+        preferences.glassDimming = 0.3
+        preferences.resetGeneral()
+        let restored = Preferences(wheelStartDefaults: defaults)
+        #expect(restored.wheelStartScreen == .home)
+        #expect(restored.returnAfterSettings)
+        #expect(restored.wheelPosition == .center)
+        #expect(restored.size == Double(WheelGeometry.diameter))
+        #expect(restored.labels)
+        #expect(restored.zoom)
+        #expect(!restored.hapticFeedback)
+        #expect(!restored.instantKeyboardFocus)
+        #expect(restored.duration == 130)
+        #expect(restored.accent == .pink)
+        #expect(restored.glassDimming == 0.3)
+        #expect(restored.startHidden)
+        #expect(!EditorPreferences(defaults: defaults).options.closeAfterSaving)
+    }
+}

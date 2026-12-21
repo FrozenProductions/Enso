@@ -65,7 +65,7 @@ struct EditorSettingsView: View {
             SettingsResetButton(
                 title: "Reset Editor Settings",
                 message:
-                    "Restore all editor settings to their defaults. Your scripts and General settings will stay the same.",
+                    "Restore all editor settings to their defaults. Your scripts and other settings will stay the same.",
                 action: preferences.reset)
         }
         .luminareSliderLayout(.compact)

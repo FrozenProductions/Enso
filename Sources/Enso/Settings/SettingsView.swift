@@ -2,13 +2,15 @@ import Luminare
 import SwiftUI
 
 struct SettingsView: View {
-    private enum Pane: LuminareTabItem {
-        case general, editor, about
+    enum Pane: LuminareTabItem, CaseIterable {
+        case general, appearance, shortcutAndStartup, editor, about
 
         var id: Self { self }
         var title: String {
             switch self {
             case .general: "General"
+            case .appearance: "Appearance"
+            case .shortcutAndStartup: "Shortcut & Startup"
             case .editor: "Editor"
             case .about: "About"
             }
@@ -17,6 +19,8 @@ struct SettingsView: View {
         private var symbol: String {
             switch self {
             case .general: "gearshape.fill"
+            case .appearance: "circle.lefthalf.filled"
+            case .shortcutAndStartup: "keyboard.fill"
             case .editor: "chevron.left.forwardslash.chevron.right"
             case .about: "info.circle.fill"
             }
@@ -25,6 +29,8 @@ struct SettingsView: View {
         private var tint: Color {
             switch self {
             case .general: .green
+            case .appearance: .indigo
+            case .shortcutAndStartup: .orange
             case .editor: .blue
             case .about: .gray
             }
@@ -52,7 +58,7 @@ struct SettingsView: View {
         LuminareView {
             LuminareDividedStack {
                 LuminareSidebar {
-                    LuminareSidebarSection("Settings", selection: $pane, items: [.general, .editor, .about])
+                    LuminareSidebarSection("Settings", selection: $pane, items: Pane.allCases)
                 }
                 .frame(width: 210)
                 .padding(.top, titleBarHeight)
@@ -89,7 +95,11 @@ struct SettingsView: View {
             Divider()
             switch pane {
             case .general:
-                GeneralSettingsView(preferences: preferences, shortcuts: shortcuts, login: login)
+                GeneralSettingsView(preferences: preferences)
+            case .appearance:
+                AppearanceSettingsView(preferences: preferences)
+            case .shortcutAndStartup:
+                ShortcutStartupSettingsView(preferences: preferences, shortcuts: shortcuts, login: login)
                     .onDisappear { shortcuts.stopRecording() }
             case .editor:
                 EditorSettingsView()
