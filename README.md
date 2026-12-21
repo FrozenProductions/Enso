@@ -10,6 +10,10 @@ Enso is a radial launcher and Luau editor for macOS. Press **⌘E** (the default
 
 [Install](#install) · [First script](#write-your-first-script) · [Library](#manage-your-library) · [Shortcuts](Documentation/guide.md#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [Developer documentation](Documentation/README.md)
 
+<p align="center">
+  <img src="Resources/preview.webp" alt="The Enso home wheel with script and Roblox actions around a central button" width="720">
+</p>
+
 ## Install
 
 1. Unzip the download and drag **Enso.app** to **Applications**.
