@@ -183,9 +183,8 @@ struct WelcomeView: View {
         WheelView(navigation: tour.navigation, diameter: diameter,
                   previewOption: tour.step == .home ? .scripts : .createScript, onActivate: tour.select)
             .onTapGesture { point in
-                let center = CGPoint(x: diameter / 2, y: diameter / 2)
-                if let option = WheelGeometry.option(at: point, center: center, size: diameter,
-                                                     screen: tour.navigation.screen) {
+                let offset = CGPoint(x: point.x - diameter / 2, y: point.y - diameter / 2)
+                if let option = tour.navigation.layout.slice(at: offset, size: diameter)?.option {
                     tour.select(option)
                 }
             }

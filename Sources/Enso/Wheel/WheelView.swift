@@ -10,14 +10,17 @@ struct WheelView: View {
     /// Supplies a fallback highlight for previews and suppresses live executor monitoring.
     @State private var previewReady = false
     @State private var pointer: CGPoint?
-    @State private var pointerOption: WheelOption?
     @State private var lastHighlight: WheelHighlight?
     var previewOption: WheelOption? = nil
     var onActivate: ((WheelOption) -> Void)? = nil
     var onSectorCross: (() -> Void)? = nil
-    private var hovered: WheelOption? {
-        navigation.visibleFocus ?? (pointer == nil ? previewOption : pointerOption)
+    private func selection(in layout: WheelLayout) -> WheelSlice? {
+        if let option = navigation.visibleFocus ?? (pointer == nil ? previewOption : nil) {
+            return layout.sectors.first { $0.option == option }
+        }
+        return pointer.flatMap { layout.slice(at: $0, size: diameter) }
     }
+
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -25,11 +28,6 @@ struct WheelView: View {
     private var selectionAnimation: Animation? {
         guard !reduceMotion, !(navigation.visibleFocus != nil && preferences.instantKeyboardFocus) else { return nil }
         return .easeOut(duration: preferences.duration / 1000)
-    }
-
-    private var tooltip: WheelOption? {
-        guard navigation.reorder == nil, preferences.labels, let hovered, screen.options.contains(hovered) else { return nil }
-        return hovered
     }
 
     private var screenTitle: String? {
@@ -51,6 +49,9 @@ struct WheelView: View {
     private var glassShadow: Color { usesClearGlass ? backdropColor.opacity(0.85) : .clear }
 
     var body: some View {
+        let layout = navigation.layout
+        let selected = selection(in: layout)
+        let tooltip = navigation.reorder == nil && preferences.labels ? selected?.option : nil
         let entrance = WheelEntrance(milliseconds: preferences.duration, reduceMotion: reduceMotion)
         let pose = WheelPose(presented: navigation.isPresented || previewReady)
         let ringDiameter = diameter * pose.progress
@@ -58,11 +59,11 @@ struct WheelView: View {
             // Resize the material itself. A transform on its ancestor flattens the desktop backdrop.
             EnsoGlass(shape: WheelRing(), clearBackdrop: backdrop)
                 .frame(width: ringDiameter, height: ringDiameter)
-            items(for: screen, rotation: pose.rotation)
+            items(for: layout, selected: selected, rotation: pose.rotation)
                 .animation(reduceMotion ? nil : .easeInOut(duration: preferences.duration / 1000), value: screen)
                 .opacity(pose.progress)
                 .scaleEffect(ringDiameter / WheelGeometry.diameter)
-            centerLabel
+            centerLabel(tooltip)
                 .foregroundStyle(.primary)
                 .shadow(color: glassShadow, radius: 1.5, y: 1)
                 .opacity(pose.progress)
@@ -115,30 +116,25 @@ struct WheelView: View {
         .onContinuousHover { phase in
             switch phase {
             case .active(let point):
-                if point != pointer { navigation.showsFocus = false }
-                let next = option(at: point)
-                if next != pointerOption { notifySectorCross(from: pointer, to: next) }
-                pointer = point
-                pointerOption = next
+                let offset = CGPoint(x: point.x - diameter / 2, y: point.y - diameter / 2)
+                guard offset != pointer else { return }
+                navigation.showsFocus = false
+                notifySectorCross(from: pointer, to: offset)
+                pointer = offset
             case .ended:
                 pointer = nil
-                pointerOption = nil
             }
         }
         .onChange(of: navigation.reorder?.pointer) { _, offset in
-            guard let offset else { return }
-            let point = CGPoint(x: diameter / 2 + offset.x, y: diameter / 2 + offset.y)
-            pointer = point
-            pointerOption = option(at: point)
-        }
-        .onChange(of: screen) {
-            pointerOption = pointer.flatMap { option(at: $0) }
+            if let offset { pointer = offset }
         }
     }
 
-    private func items(for screen: WheelScreen, rotation: Angle) -> some View {
-        ZStack {
-            if let hovered, let slice = screen.sectors.first(where: { $0.option == hovered }) {
+    private func items(for layout: WheelLayout, selected: WheelSlice?, rotation: Angle) -> some View {
+        let screen = layout.screen
+        let hovered = selected?.option
+        return ZStack {
+            if let slice = selected {
                 // Resolve rotation in the same update as the selected option, including keyboard changes.
                 let highlight = WheelHighlight(previous: lastHighlight, angle: slice.center)
                 let sector = WheelSector(innerRadius: innerRadius, degrees: slice.width)
@@ -163,7 +159,7 @@ struct WheelView: View {
             if case .scriptActions = screen {
                 Path { path in
                     let center = CGPoint(x: WheelGeometry.diameter / 2, y: WheelGeometry.diameter / 2)
-                    for slice in screen.sectors {
+                    for slice in layout.sectors {
                         let angle = slice.center - slice.width / 2
                         path.move(to: WheelGeometry.point(center: center, angle: angle, radius: innerRadius + 2))
                         path.addLine(to: WheelGeometry.point(center: center, angle: angle,
@@ -176,7 +172,7 @@ struct WheelView: View {
                 .accessibilityHidden(true)
             }
             ZStack {
-                ForEach(screen.sectors, id: \.option) { slice in
+                ForEach(layout.sectors, id: \.option) { slice in
                     let option = slice.option
                     let isHovered = hovered == option
                     let isDragged = navigation.reorder.map { option == .file($0.file) } ?? false
@@ -217,7 +213,7 @@ struct WheelView: View {
         }
     }
 
-    @ViewBuilder private var centerLabel: some View {
+    @ViewBuilder private func centerLabel(_ tooltip: WheelOption?) -> some View {
         if let hovered = tooltip {
             Text(hovered.displayTitle)
                 .accessibilityLabel(hovered.title)
@@ -240,17 +236,14 @@ struct WheelView: View {
         }
     }
 
-    func notifySectorCross(from previous: CGPoint?, to next: WheelOption?) {
-        // Hit-test both positions on the current screen so a page change under a still pointer stays silent.
-        guard let onSectorCross, navigation.isPresented, let next, let previous,
-            let prior = option(at: previous), prior != next else { return }
+    func notifySectorCross(from previous: CGPoint?, to next: CGPoint) {
+        guard let onSectorCross, navigation.isPresented, let previous else { return }
+        // Read the previous hit before advancing the cache. A new screen starts with an empty cache.
+        let layout = navigation.layout
+        let prior = layout.slice(at: previous, size: diameter)
+        let current = layout.slice(at: next, size: diameter)
+        guard let prior, let current, prior.option != current.option else { return }
         onSectorCross()
-    }
-
-    private func option(at point: CGPoint) -> WheelOption? {
-        let radius = diameter / 2
-        return WheelGeometry.option(
-            at: point, center: CGPoint(x: radius, y: radius), size: diameter, screen: screen)
     }
 }
 

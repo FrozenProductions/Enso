@@ -8,7 +8,7 @@ import Testing
     var actions: [WheelOption] = []
     #expect(navigation.screen == .main)
     navigation.select(.scripts) { actions.append($0) }
-    #expect(navigation.screen.options == [.viewScripts, .createScript, .back])
+    #expect(navigation.controls == [.viewScripts, .createScript, .back])
     navigation.select(.createScript) { actions.append($0) }
     #expect(navigation.screen == .scripts)
     navigation.select(.viewScripts) { actions.append($0) }
@@ -69,6 +69,7 @@ func scriptPageCoverage(fileCount: Int) {
     let file = wheelTestScripts(1)[0]
     let screen = WheelScreen.scriptActions(file, page: 1)
     let size = WheelGeometry.diameter
+    let layout = WheelLayout(screen)
     let execute = WheelOption.scriptAction(.execute, file)
     let open = WheelOption.scriptAction(.open, file)
     let delete = WheelOption.scriptAction(.trash, file)
@@ -78,7 +79,7 @@ func scriptPageCoverage(fileCount: Int) {
     ] {
         for (angle, expected) in [(boundary - 0.01, before), (boundary + 0.01, after)] {
             let point = WheelGeometry.point(center: .zero, angle: angle, radius: WheelGeometry.iconRadius)
-            #expect(WheelGeometry.option(at: point, center: .zero, size: size, screen: screen) == expected)
+            #expect(layout.slice(at: point, size: size)?.option == expected)
         }
         #expect(screen.sectors.filter { $0.contains(boundary) }.map(\.option) == [after])
     }

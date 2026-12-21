@@ -42,7 +42,7 @@ extension WheelNavigation {
     @discardableResult
     func turnDragPage() -> Bool {
         guard let arrow = reorder?.arrow, case .library(let page) = screen,
-              screen.options.contains(arrow), screen.isEnabled(arrow) else { return false }
+              controls.contains(arrow) else { return false }
         let boundary = page.index * ScriptPage.capacity
         moveDraggedScript(to: arrow == .next ? boundary + ScriptPage.capacity : boundary - 1)
         reorder?.didTurn = true

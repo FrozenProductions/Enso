@@ -51,7 +51,7 @@ struct ScriptPage: Hashable {
 
 /// A sector measured clockwise in degrees from twelve o’clock. It includes
 /// its starting edge and excludes its ending edge so adjacent hits are unambiguous.
-struct WheelSlice {
+struct WheelSlice: Equatable {
     let option: WheelOption
     let center: Double
     let width: Double
@@ -105,8 +105,6 @@ enum WheelScreen: Hashable {
         return items.enumerated().map { WheelSlice($1, center: Double($0) * width, width: width) }
     }
 
-    var options: [WheelOption] { sectors.map(\.option) }
-
     func isEnabled(_ option: WheelOption) -> Bool {
         if case .library(let page) = self, option == .next { return page.index + 1 < page.count }
         return true
@@ -117,7 +115,11 @@ enum WheelScreen: Hashable {
 /// wheel presentation. During a drag, `files` reflects the preview order.
 @Observable
 final class WheelNavigation {
-    private(set) var screen: WheelScreen = .main
+    private(set) var layout = WheelLayout(.main)
+    private(set) var screen: WheelScreen {
+        get { layout.screen }
+        set { layout = WheelLayout(newValue) }
+    }
     private(set) var files: [ScriptFile] = []
     var reorder: ScriptReorder?
     var isPresented = false
@@ -136,7 +138,7 @@ final class WheelNavigation {
         focus = nil
     }
 
-    var controls: [WheelOption] { screen.options.filter(screen.isEnabled) }
+    var controls: [WheelOption] { layout.controls }
 
     func stepFocus(backward: Bool) {
         let items = controls

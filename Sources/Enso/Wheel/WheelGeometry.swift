@@ -32,20 +32,35 @@ enum WheelGeometry {
     static func contains(distance: CGFloat, size: CGFloat) -> Bool {
         (innerRadius * size / diameter...size / 2).contains(distance)
     }
+}
 
-    /// Returns the option under a point in the ring’s coordinate space. The center
-    /// and outer margin always miss, even when `includeDisabled` is true.
-    static func option(at point: CGPoint, center: CGPoint, size: CGFloat, screen: WheelScreen,
-                       includeDisabled: Bool = false) -> WheelOption? {
-        let dx = point.x - center.x
-        let dy = point.y - center.y
-        let distance = hypot(dx, dy)
-        guard contains(distance: distance, size: size) else { return nil }
-        // Angles run clockwise from the top, just like the icons and their highlights.
-        let angle = atan2(dx, -dy) * 180 / .pi
-        guard let option = screen.sectors.first(where: { $0.contains(angle) })?.option,
-            includeDisabled || screen.isEnabled(option)
-        else { return nil }
-        return option
+/// Replaced as a unit whenever navigation assigns a screen.
+final class WheelLayout {
+    let screen: WheelScreen
+    let sectors: [WheelSlice]
+    let controls: [WheelOption]
+
+    init(_ screen: WheelScreen) {
+        self.screen = screen
+        sectors = screen.sectors
+        controls = sectors.compactMap { screen.isEnabled($0.option) ? $0.option : nil }
+    }
+
+    // AppKit and SwiftUI use different origins. Cache the raw hit relative to
+    // the center so drag targets can include disabled arrows without lighting them up.
+    private var lastHit: (offset: CGPoint, size: CGFloat, slice: WheelSlice?)?
+
+    func slice(at offset: CGPoint, size: CGFloat, includeDisabled: Bool = false) -> WheelSlice? {
+        if lastHit?.offset != offset || lastHit?.size != size {
+            lastHit = (offset, size, hitTest(offset, size: size))
+        }
+        guard let slice = lastHit?.slice, includeDisabled || screen.isEnabled(slice.option) else { return nil }
+        return slice
+    }
+
+    private func hitTest(_ offset: CGPoint, size: CGFloat) -> WheelSlice? {
+        guard WheelGeometry.contains(distance: hypot(offset.x, offset.y), size: size) else { return nil }
+        let angle = atan2(offset.x, -offset.y) * 180 / .pi
+        return sectors.first { $0.contains(angle) }
     }
 }

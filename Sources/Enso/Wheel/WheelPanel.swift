@@ -266,10 +266,9 @@ final class WheelPanel: NSPanel {
         }
     }
 
-    private func option(at location: CGPoint, includeDisabled: Bool = false) -> WheelOption? {
-        WheelGeometry.option(at: CGPoint(x: location.x, y: frame.height - location.y),
-                             center: CGPoint(x: frame.width / 2, y: frame.height / 2),
-                             size: ringFrame.width, screen: navigation.screen, includeDisabled: includeDisabled)
+    private func option(at location: CGPoint) -> WheelOption? {
+        let offset = CGPoint(x: location.x - frame.width / 2, y: frame.height / 2 - location.y)
+        return navigation.layout.slice(at: offset, size: ringFrame.width)?.option
     }
 
     private func endDrag(commit: Bool) {
@@ -279,9 +278,9 @@ final class WheelPanel: NSPanel {
     }
 
     private func drag(_ file: ScriptFile, at location: CGPoint) {
-        let target = option(at: location, includeDisabled: true)
         let previous = navigation.reorder?.arrow
         let pointer = CGPoint(x: location.x - frame.width / 2, y: frame.height / 2 - location.y)
+        let target = navigation.layout.slice(at: pointer, size: ringFrame.width, includeDisabled: true)?.option
         navigation.dragScript(file, to: target, at: pointer)
         guard previous != navigation.reorder?.arrow else { return }
         pageTurn?.cancel()
