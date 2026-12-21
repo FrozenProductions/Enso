@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Resources/Icons/AppIcon.png" alt="" width="96" height="96">
+  <img src="Resources/Icons/AppIcon.png" alt="" width="144" height="144">
 </p>
 
 <h1 align="center">Enso</h1>
