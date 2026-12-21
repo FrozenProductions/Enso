@@ -1,5 +1,7 @@
 import Foundation
 
+/// Captures the order and page at drag start so cancellation can undo a
+/// preview even after the pointer has crossed several pages.
 struct ScriptReorder {
     let file: ScriptFile
     let original: [ScriptFile]
@@ -35,6 +37,8 @@ extension WheelNavigation {
         moveDraggedScript(to: index)
     }
 
+    /// Moves the dragged file across the page boundary while hovering over an
+    /// enabled arrow. After a turn the user can release without moving the pointer.
     @discardableResult
     func turnDragPage() -> Bool {
         guard let arrow = reorder?.arrow, case .library(let page) = screen,
@@ -53,6 +57,8 @@ extension WheelNavigation {
         showScripts(preview, page: index / ScriptPage.capacity, selected: file)
     }
 
+    /// Restores the starting page and order on cancellation. A committed drag
+    /// calls `save` once, and only if the final order changed.
     func finishReorder(commit: Bool, save: ([ScriptFile]) -> Void = { ScriptStore().saveOrder($0) }) {
         guard let reorder else { return }
         self.reorder = nil

@@ -1,7 +1,7 @@
 import AppKit
 
-// The wheel and editor are separate windows. Clip an in-memory image of the
-// editor between their screen frames so the text doesn't reflow during the move.
+/// Animates a clipped snapshot between the wheel and editor frames so the
+/// live text view keeps its layout throughout the transition.
 @MainActor
 final class EditorMorph {
     private let overlay: NSPanel

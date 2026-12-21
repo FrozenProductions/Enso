@@ -35,6 +35,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.delegate = self
     }
 
+    /// Remembers which wheel to restore on close if the user enabled that behavior.
+    /// Menu presentations pass `nil` to clear any previous return destination.
     func present(from wheel: WheelPanel? = nil) {
         self.wheel = wheel
         window.prepareForPresentation()

@@ -12,11 +12,15 @@ final class LuauTextView: NSTextView {
     weak var search: EditorSearch?
     var onEdit: (() -> Void)?
 
+    /// Returns a safe starting point for scanning up to the caret. With syntax
+    /// highlighting off, only the start of the document has a known lexer state.
     func lexerCheckpoint(at offset: Int) -> (start: Int, state: LuauLexer.State) {
         guard options.syntaxHighlighting else { return (0, LuauLexer.State()) }
         return highlighting.checkpoint(at: offset)
     }
 
+    /// Replaces the document and resets selection, scroll position and undo history.
+    /// Use for document switches, since undo cannot recover the previous buffer.
     func load(_ text: String) {
         breakUndoCoalescing()
         string = text

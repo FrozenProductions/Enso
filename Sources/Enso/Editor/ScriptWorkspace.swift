@@ -1,6 +1,8 @@
 import AppKit
 import Observation
 
+/// Owns one editing session, including its text view, search panels and save decisions.
+/// The main editor and welcome tour each keep their own workspace.
 @MainActor
 @Observable
 final class ScriptWorkspace {
@@ -14,6 +16,8 @@ final class ScriptWorkspace {
     private let preferences: EditorPreferences
     weak var window: NSWindow?
     var onCloseAfterSaving: (() -> Void)?
+    /// The baseline for detecting edits and checking for changes on disk. A new
+    /// draft starts clean even when the tour supplies sample text.
     private var original = ""
     private var url: URL?
     private var hasChosenName = false
@@ -47,6 +51,9 @@ final class ScriptWorkspace {
         }
     }
 
+    /// Switches documents after resolving unsaved edits. Opening the current file
+    /// again succeeds without reloading it, preserving the live buffer.
+    /// Returns `false` if confirmation fails and throws on file access errors.
     func openDocument(_ file: ScriptFile?, from source: ScriptStore? = nil, draft: String = "", confirm: () -> Bool) throws -> Bool {
         let store = source ?? library
         if let file {
@@ -106,6 +113,8 @@ final class ScriptWorkspace {
         focus()
     }
 
+    /// Applies the naming popover’s action. A rename can change a draft’s title
+    /// without writing it. Setting `save` to `true` also commits the editor contents.
     func commitName(save: Bool) {
         guard let naming else { return }
         do {
@@ -164,6 +173,8 @@ final class ScriptWorkspace {
         }
     }
 
+    /// Writes the buffer and marks it clean. Supplying a name creates a new file
+    /// and makes it the destination for subsequent saves.
     func saveEdits(as newName: String? = nil) throws {
         let text = editor.string
         if let url, newName == nil {
@@ -188,6 +199,8 @@ final class ScriptWorkspace {
         window?.title = title + ".luau"
     }
 
+    /// Returns whether the caller may replace or close the document. A failed
+    /// save keeps the draft open and offers to save a copy.
     func confirmChanges() -> Bool {
         guard hasUnsavedChanges else { return true }
         let alert = NSAlert()

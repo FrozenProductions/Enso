@@ -1,7 +1,10 @@
 import Foundation
 
-// Each checkpoint describes the lexer immediately before a logical line.
+/// Caches UTF-16 line starts and the lexer state entering each logical line.
+/// The ruler and Go to Line share this index even when coloring is off.
 struct LuauHighlighting {
+    /// A TextKit edit in UTF-16 units. `range` covers the replacement in the new
+    /// text and `delta` is the new document length minus the old length.
     struct Edit {
         let range: NSRange
         let delta: Int
@@ -16,6 +19,9 @@ struct LuauHighlighting {
         return (starts[line], states[line])
     }
 
+    /// Returns the range whose old colors must be cleared and its replacement tokens.
+    /// Even a single quote can affect later lines until the lexer reaches a matching
+    /// checkpoint. Pass `nil` for a full rebuild, including when enabling coloring.
     mutating func update(_ source: NSString, edit: Edit?, enabled: Bool) -> (range: NSRange, tokens: [LuauLexer.Token]) {
         let first: Int
         let delta: Int

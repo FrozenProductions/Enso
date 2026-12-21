@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// Hosts the wheel without activating Enso. Routes AppKit input to the same
+/// navigation state that SwiftUI uses to draw the ring.
 final class WheelPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
@@ -62,6 +64,8 @@ final class WheelPanel: NSPanel {
         if let contentView { contentView.updateTrackingAreas() }
     }
 
+    /// Requests a return from Settings or the tour. A visible wheel keeps its page
+    /// and position. A fresh presentation starts at Home.
     func returnAfterClosing(_ window: NSWindow, onSelect: ((WheelOption) -> Void)? = nil) {
         if let onSelect { self.onSelect = onSelect }
         pendingReturn?.cancel()
@@ -100,6 +104,9 @@ final class WheelPanel: NSPanel {
         present(returning: true, onSelect: onSelect)
     }
 
+    /// Starts a wheel presentation. Set `returning` for an editor close to restore
+    /// Scripts or reload the previous library page. In that case, call `finishReturn()`
+    /// once the editor has relinquished focus.
     func present(
         returning: Bool = false, startingAt start: WheelStartScreen? = nil, onSelect: @escaping (WheelOption) -> Void
     ) {

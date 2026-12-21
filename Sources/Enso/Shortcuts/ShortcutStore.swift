@@ -1,6 +1,8 @@
 import Carbon.HIToolbox
 import SwiftUI
 
+/// Owns the global Carbon hot key and the temporary local key monitor used
+/// while recording a replacement.
 @MainActor
 final class ShortcutStore: ObservableObject {
     static let shared = ShortcutStore()
@@ -40,6 +42,8 @@ final class ShortcutStore: ObservableObject {
         apply(current)
     }
 
+    /// Stops recording and tries to switch shortcuts. A registration conflict
+    /// leaves the previous binding active and sets `message` for the recorder.
     func apply(_ shortcut: Shortcut) {
         stopRecording()
         if reference != nil, current.code == shortcut.code, current.modifiers == shortcut.modifiers {

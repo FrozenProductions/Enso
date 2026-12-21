@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// Editor settings stored as a single property list. New fields need a decoding
+/// fallback for older saves or the entire set of options will reset.
 struct EditorOptions: Codable, Equatable {
     var showLineNumbers = true
     var relativeNumbers = false

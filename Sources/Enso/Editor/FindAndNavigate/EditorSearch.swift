@@ -14,6 +14,8 @@ struct EditorSearchOptions: Equatable {
     }
 }
 
+/// Tracks Find and Replace for one editor. The current match is highlighted
+/// independently of the text selection so navigating preserves the selection.
 @MainActor
 @Observable
 final class EditorSearch: NSObject {
@@ -24,6 +26,8 @@ final class EditorSearch: NSObject {
     private(set) var index = 0
     private(set) var patternError: String?
     private(set) var hasSelection = false
+    /// The selection captured when Find in Selection was enabled. Edits shift
+    /// its bounds, but subsequent caret movements leave it in place.
     private var scope: NSRange?
     private var pending: Task<Void, Never>?
     var isPending: Bool { pending != nil }
@@ -134,6 +138,8 @@ final class EditorSearch: NSObject {
         ruler?.setMatches([])
     }
 
+    /// Clears stale ranges immediately and waits for typing to pause before searching.
+    /// Navigation and replacement force a pending search to run first.
     func scheduleRefresh(reveal: Bool = false) {
         guard isVisible else { return }
         invalidateResults()
@@ -217,6 +223,8 @@ final class EditorSearch: NSObject {
         editor.scrollRangeToVisible(matches[index])
     }
 
+    /// Builds a single undoable edit from the original match ranges. Only regex
+    /// searches interpret capture references in the replacement text.
     func replace(all: Bool = false) {
         rememberQuery()
         if isPending { refresh() }

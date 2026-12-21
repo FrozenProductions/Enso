@@ -1,5 +1,7 @@
 import AppKit
 
+/// Routes editor commands at the window level so Find and Go to Line shortcuts
+/// still work when a panel’s text field has focus.
 final class ScriptWindow: EnsoWindow {
     var nameButton = CGRect.zero
     var hostsWelcome = false

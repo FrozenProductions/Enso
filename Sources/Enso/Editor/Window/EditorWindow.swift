@@ -1,6 +1,8 @@
 import Luminare
 import SwiftUI
 
+/// Reuses one editor window. Opening from the wheel schedules a return to
+/// Scripts when the window closes, even if the user switches documents first.
 @MainActor
 final class EditorWindow: NSObject, NSWindowDelegate {
     private let wheel: WheelPanel
@@ -55,6 +57,8 @@ final class EditorWindow: NSObject, NSWindowDelegate {
 
     func canQuit() -> Bool { workspace.confirmChanges() }
 
+    /// Opens a chosen file in its own directory so saves and copies stay beside it.
+    /// With no URL, starts a new draft in the library.
     func presentFromMenu(_ url: URL? = nil) {
         guard workspace.naming == nil else { return }
         do {

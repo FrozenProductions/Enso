@@ -1,5 +1,7 @@
 import Foundation
 
+/// A library entry as it appeared when listed. The URL identifies the row, while
+/// `fileNumber` helps detect a different file that later takes the same path.
 struct ScriptFile: Identifiable, Hashable {
     let url: URL
     let modified: Date
@@ -8,6 +10,8 @@ struct ScriptFile: Identifiable, Hashable {
     var name: String { url.deletingPathExtension().lastPathComponent }
 }
 
+/// Manages scripts in one directory. The files live on disk and the wheel order
+/// is stored separately in defaults under the directory’s path.
 struct ScriptStore {
     var moveToTrash: (URL) throws -> Void = { url in
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
@@ -50,6 +54,8 @@ struct ScriptStore {
         orderDefaults.set(names, forKey: orderKey)
     }
 
+    /// Lists visible, regular `.luau` files in saved order. Files without a saved
+    /// position follow, newest first, with names breaking ties.
     func list() throws -> [ScriptFile] {
         try prepareDirectory()
         let manager = FileManager.default
@@ -103,13 +109,17 @@ struct ScriptStore {
         return url
     }
 
+    /// Checks the file against the exact UTF-8 bytes last loaded or saved before writing.
+    /// Throws `Failure.changed` on a mismatch, even for equivalent Unicode spellings.
     func update(_ text: String, at url: URL, original: String) throws {
         // A Unicode normalization change is still an external edit, even when Swift considers the strings equal.
         guard try Data(contentsOf: url) == Data(original.utf8) else { throw Failure.changed }
         try Data(text.utf8).write(to: url, options: .atomic)
     }
 
-    // Check the fresh directory entry, not cached URL resource values or a path that follows links.
+    /// Rechecks the directory entry without following symbolic links. Throws
+    /// `Failure.unavailable` if the path no longer matches a library entry or
+    /// the recorded file number has changed.
     func member(_ file: ScriptFile) throws -> ScriptFile {
         guard let actual = try list().first(where: {
             $0.url.standardizedFileURL.path.utf8.elementsEqual(file.url.standardizedFileURL.path.utf8)
@@ -147,6 +157,8 @@ struct ScriptStore {
         return target
     }
 
+    /// Validates a proposed name and returns its `.luau` URL without reserving it.
+    /// Pass the current URL for a rename so a change in capitalization is allowed.
     func destination(_ proposed: String, excluding current: URL? = nil) throws -> URL {
         var name = proposed.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.lowercased().hasSuffix(".luau") {

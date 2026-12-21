@@ -7,6 +7,7 @@ struct WheelView: View {
     var diameter = WheelGeometry.diameter
     private var ratio: CGFloat { diameter / WheelGeometry.diameter }
     private var screen: WheelScreen { navigation.screen }
+    /// Supplies a fallback highlight for previews and suppresses live executor monitoring.
     @State private var previewReady = false
     @State private var pointer: CGPoint?
     @State private var pointerOption: WheelOption?

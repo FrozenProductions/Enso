@@ -104,6 +104,8 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
     }
 }
 
+/// Guides the user through a simulated wheel with a real editor. Saving the
+/// sample writes to the supplied script store.
 @MainActor
 @Observable
 final class WelcomeTour {

@@ -1,6 +1,8 @@
 import AppKit
 import UniformTypeIdentifiers
 
+/// Routes menu commands and global shortcuts between the tour, wheel and
+/// regular windows. The app keeps listening after the last window closes.
 @MainActor
 final class EnsoDelegate: NSObject, NSApplicationDelegate {
     private lazy var panel = WheelPanel()
@@ -162,6 +164,9 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Acts on a wheel selection. Execute reads the saved file. Trash checks for
+    /// unsaved edits on both sides of the modal prompt because the editor can
+    /// change while the prompt runs.
     private func perform(_ action: ScriptAction, on file: ScriptFile) {
         switch action {
         case .open:

@@ -1,6 +1,7 @@
 import Foundation
 
-// UTF-16 offsets match NSTextView, including when a string contains emoji.
+/// Scans Luau for highlighting and delimiter pairing. Token ranges are UTF-16
+/// offsets in the supplied source, even when scanning only a subrange.
 struct LuauLexer {
     struct Token: Equatable {
         enum Kind: CaseIterable { case keyword, literal, number, string, comment, type, function, builtin }
@@ -22,6 +23,8 @@ struct LuauLexer {
         "xpcall", "game", "script", "workspace", "self",
     ]
 
+    /// Carry this state into the next line to resume open strings, long comments
+    /// and nested interpolation expressions.
     struct State: Equatable {
         enum Continuation: Equatable {
             case bracket(Token.Kind, Int)

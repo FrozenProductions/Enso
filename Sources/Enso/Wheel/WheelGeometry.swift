@@ -12,6 +12,8 @@ enum WheelPosition: String {
     }
 }
 
+/// Shared layout and hit testing for the ring. Coordinates start at the top left,
+/// with angles increasing clockwise from the top.
 enum WheelGeometry {
     static let iconRadius: CGFloat = 124
     static let diameter: CGFloat = 368
@@ -31,7 +33,8 @@ enum WheelGeometry {
         (innerRadius * size / diameter...size / 2).contains(distance)
     }
 
-    // Both SwiftUI hover and AppKit click coordinates are normalized to a top-left origin.
+    /// Returns the option under a point in the ring’s coordinate space. The center
+    /// and outer margin always miss, even when `includeDisabled` is true.
     static func option(at point: CGPoint, center: CGPoint, size: CGFloat, screen: WheelScreen,
                        includeDisabled: Bool = false) -> WheelOption? {
         let dx = point.x - center.x

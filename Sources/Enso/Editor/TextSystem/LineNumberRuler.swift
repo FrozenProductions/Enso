@@ -56,8 +56,9 @@ final class LineNumberRuler: NSRulerView {
         needsDisplay = true
     }
 
-    // A wrapped continuation has no line number. Find the first logical line
-    // starting in the viewport without laying out every preceding line.
+    /// Returns the first line index starting at or after the UTF-16 offset, or
+    /// `starts.count` if none remains. This skips wrapped continuations at the
+    /// top of the viewport.
     nonisolated static func firstLine(in starts: [Int], atOrAfter offset: Int) -> Int {
         var low = 0
         var high = starts.count
@@ -72,6 +73,7 @@ final class LineNumberRuler: NSRulerView {
         return low
     }
 
+    /// Returns the zero-based logical line containing the UTF-16 offset.
     nonisolated static func currentLine(in starts: [Int], offset: Int) -> Int {
         max(0, firstLine(in: starts, atOrAfter: offset + 1) - 1)
     }

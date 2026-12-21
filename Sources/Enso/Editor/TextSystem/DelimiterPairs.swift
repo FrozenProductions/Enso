@@ -7,6 +7,8 @@ extension LuauTextView {
         isEditable && !hasMarkedText() && selectedRanges.count == 1
     }
 
+    /// Returns `true` when pairing, wrapping a selection or stepping over a closer
+    /// consumed the key. Otherwise let AppKit handle the original event.
     func handleDelimiter(_ key: String) -> Bool {
         let closing = Self.pairs[key]
         guard closing != nil || Self.pairs.values.contains(key), canPair else { return false }

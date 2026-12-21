@@ -27,7 +27,8 @@ enum ExecutorSocket {
         return Data(bytes.prefix(Int(length)))
     }
 
-    // A probe closes without writing. Each script uses a separate connection.
+    /// Opens a fresh loopback connection. Pass `nil` to probe without writing
+    /// or a script to send one compressed payload before closing.
     static func request(port: UInt16, script: String?) async throws {
         guard ports.contains(port) else { throw Failure.invalidPort }
         try await Task.detached {

@@ -1,13 +1,16 @@
 import AppKit
 import Luminare
 
-// Track the editor, Settings and welcome window. The wheel and morph overlays are panels.
+/// Keeps Enso in the Dock while an editor, Settings or welcome window is open.
+/// The wheel and transition panels do not participate in this count.
 @MainActor
 class EnsoWindow: LuminareStyledWindow {
     private static let openWindows = NSHashTable<EnsoWindow>.weakObjects()
 
     static var hasOpenWindows: Bool { openWindows.anyObject != nil }
 
+    /// Call before showing the window. It stays registered until `close()`,
+    /// including while hidden or minimized.
     func prepareForPresentation() {
         // Track the lifetime of a presentation across hiding, minimizing and Space changes.
         Self.openWindows.add(self)

@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// A zero-based page of the library. Clamping keeps the page valid after
+/// deletions, with a single Create Script page for an empty library.
 struct ScriptPage: Hashable {
     static let capacity = 6
     private static let navigationWidth = 360.0 / Double(capacity + 2)
@@ -47,6 +49,8 @@ struct ScriptPage: Hashable {
     }
 }
 
+/// A sector measured clockwise in degrees from twelve o’clock. It includes
+/// its starting edge and excludes its ending edge so adjacent hits are unambiguous.
 struct WheelSlice {
     let option: WheelOption
     let center: Double
@@ -67,6 +71,8 @@ enum WheelStartScreen: String {
     case home, scriptList
 }
 
+/// Defines the sectors used for drawing and hit testing. Their order also
+/// determines Tab order after disabled options are filtered out.
 enum WheelScreen: Hashable {
     case main, scripts
     case library(ScriptPage)
@@ -107,6 +113,8 @@ enum WheelScreen: Hashable {
     }
 }
 
+/// Holds the current screen, keyboard focus and full library order for one
+/// wheel presentation. During a drag, `files` reflects the preview order.
 @Observable
 final class WheelNavigation {
     private(set) var screen: WheelScreen = .main
@@ -133,6 +141,8 @@ final class WheelNavigation {
         focus = items[(current + (backward ? -1 : 1) + items.count) % items.count]
     }
 
+    /// Keeps the action screen open if the target still identifies the selected file.
+    /// Otherwise returns to the list and focuses the nearest remaining entry.
     func refresh(_ updated: [ScriptFile], replacing file: ScriptFile, with target: URL?) {
         guard case .scriptActions(_, let page) = screen else { return }
         let oldIndex = files.firstIndex(of: file) ?? page * ScriptPage.capacity
@@ -160,6 +170,8 @@ final class WheelNavigation {
         }
     }
 
+    /// Handles navigation locally and calls `perform` for actions that need the host.
+    /// Ignores options that are disabled or no longer on the current screen.
     func select(_ option: WheelOption, showingFocus: Bool = false, perform: (WheelOption) -> Void) {
         guard controls.contains(option) else { return }
         showsFocus = showingFocus

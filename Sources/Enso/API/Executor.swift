@@ -1,6 +1,8 @@
 import Foundation
 import Observation
 
+/// Tracks a reachable local listener for the wheel. A successful connection
+/// alone cannot establish which process is listening.
 @MainActor @Observable
 final class Executor {
     static let shared = Executor()
@@ -25,6 +27,7 @@ final class Executor {
         }
     }
 
+    /// Shares one discovery task across callers and skips probes during a send.
     func refresh() async {
         guard !isExecuting else { return }
         if let discovery {
@@ -57,6 +60,8 @@ final class Executor {
         }
     }
 
+    /// Refreshes the listener before sending and rejects overlapping sends.
+    /// Success means the write completed. Enso does not wait for an execution result.
     func execute(_ script: String) async throws {
         guard !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ExecutorSocket.Failure.emptyScript

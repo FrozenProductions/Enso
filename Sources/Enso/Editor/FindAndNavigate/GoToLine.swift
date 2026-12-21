@@ -32,6 +32,8 @@ final class GoToLine {
         editor.window?.makeFirstResponder(editor)
     }
 
+    /// Accepts `line` or `line:column`, both one-based. Columns count Swift
+    /// characters, so an emoji can occupy one column across several UTF-16 units.
     func submit() {
         let parts = query.split(separator: ":", omittingEmptySubsequences: false)
         guard parts.count <= 2, let line = positiveNumber(parts[0]),

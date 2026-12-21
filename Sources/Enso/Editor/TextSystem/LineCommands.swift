@@ -1,6 +1,7 @@
 import AppKit
 
-// Keep the final separator separate so moving a block never adds a newline at EOF.
+/// The logical lines touched by a selection. Keeping the last separator separate
+/// lets a block move to the end of the document without adding a trailing newline.
 private struct LineBlock {
     var start = 0
     var end = 0
