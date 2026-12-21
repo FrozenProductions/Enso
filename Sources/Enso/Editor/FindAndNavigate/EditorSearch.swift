@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Observation
 
 struct EditorSearchOptions: Equatable {
@@ -40,10 +41,15 @@ final class EditorSearch: NSObject {
         didSet { matches = results.map(\.range) }
     }
 
-    var options = EditorSearchOptions() {
+    private let preferences: EditorPreferences
+    @ObservationIgnored private var findSubscription: AnyCancellable?
+    var options: EditorSearchOptions {
         didSet {
             if options.matchCase != oldValue.matchCase || options.wholeWord != oldValue.wholeWord
-                || options.regex != oldValue.regex { expression = nil }
+                || options.regex != oldValue.regex {
+                expression = nil
+                preferences.saveFindOptions(options)
+            }
             if options.inSelection != oldValue.inSelection {
                 scope = options.inSelection ? editor.selectedRange() : nil
             }
@@ -62,10 +68,18 @@ final class EditorSearch: NSObject {
     var replacement = ""
     private(set) var isReplacing = false
 
-    init(editor: LuauTextView) {
+    init(editor: LuauTextView, preferences: EditorPreferences) {
+        self.preferences = preferences
+        options = preferences.findOptions.value
         self.editor = editor
         super.init()
         editor.search = self
+        findSubscription = preferences.findOptions.sink { [weak self] saved in
+            guard let self else { return }
+            var updated = saved
+            updated.inSelection = options.inSelection
+            if updated != options { options = updated }
+        }
         NotificationCenter.default.addObserver(
             self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification,
             object: editor)

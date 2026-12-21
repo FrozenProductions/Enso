@@ -6,7 +6,7 @@ struct WelcomeView: View {
     let finish: () -> Void
     @ObservedObject private var shortcuts = ShortcutStore.shared
     @ObservedObject private var preferences = Preferences.shared
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnsoReduceMotion private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     private let diameter: CGFloat = 278
 
@@ -60,6 +60,7 @@ struct WelcomeView: View {
             .ignoresSafeArea()
         }
         .luminareTint(overridingWith: preferences.accent.color)
+        .disableAnimations(preferences.disableAnimations)
     }
 
     private var heading: some View {

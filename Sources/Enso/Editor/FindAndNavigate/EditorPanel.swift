@@ -6,7 +6,7 @@ struct EditorPanel: View {
 
     let workspace: ScriptWorkspace
     let notchWidth: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnsoReduceMotion private var reduceMotion
 
     var body: some View {
         let search = workspace.search

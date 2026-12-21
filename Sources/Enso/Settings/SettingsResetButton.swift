@@ -9,7 +9,7 @@ struct SettingsResetButton: View {
 
     var body: some View {
         HStack {
-            Spacer()
+            Spacer(minLength: 0)
             Button {
                 confirming = true
             } label: {

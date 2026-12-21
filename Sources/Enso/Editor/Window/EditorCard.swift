@@ -41,5 +41,6 @@ struct EditorCard: View {
         }
         .padding(Self.inset)
         .ignoresSafeArea()
+        .disableAnimations(general.disableAnimations)
     }
 }

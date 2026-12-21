@@ -12,6 +12,8 @@ import Testing
         preferences.options.fontFamily = "Menlo"
         preferences.options.fontSize = 21
         preferences.options.relativeNumbers = true
+        preferences.options.syntaxTheme = .colorblindFriendly
+        preferences.options.cursorStyle = .block
         preferences.options.wrapLongLines = false
         let restored = EditorPreferences(defaults: defaults)
         #expect(restored.options == preferences.options)
@@ -35,6 +37,8 @@ import Testing
         #expect(options == EditorOptions(
             showLineNumbers: false, relativeNumbers: true, fontSize: 21,
             lineSpacing: 6, syntaxHighlighting: false, tabWidth: 2, insertSpaces: true, autoIndent: false))
+        #expect(options.syntaxTheme == .standard)
+        #expect(options.cursorStyle == .line)
         #expect(options.wrapLongLines)
         #expect(options.closeAfterSaving)
     }

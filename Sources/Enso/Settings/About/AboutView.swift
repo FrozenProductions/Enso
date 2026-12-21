@@ -52,11 +52,8 @@ struct AboutView: View {
             }
             SettingsResetButton(
                 title: "Reset Update Settings",
-                message: "Turn on automatic update checks and turn off automatic installation."
-            ) {
-                updater.setAutomaticInstallation(false)
-                updater.setAutomaticChecks(true)
-            }
+                message: "Turn on automatic update checks and turn off automatic installation.",
+                action: updater.reset)
         }
         .luminareFormSpacing(16)
         .luminareModal(isPresented: $isShowingChangelog) {

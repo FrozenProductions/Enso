@@ -16,7 +16,7 @@ final class WheelPanel: NSPanel {
     private var motion: WheelEntrance {
         WheelEntrance(
             milliseconds: Preferences.shared.duration,
-            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            reduceMotion: Preferences.shared.disableAnimations || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
     private var navigation = WheelNavigation()

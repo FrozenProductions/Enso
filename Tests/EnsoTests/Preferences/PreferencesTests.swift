@@ -35,3 +35,19 @@ import Testing
         #expect(Preferences(wheelStartDefaults: defaults).theme == .auto)
     }
 }
+
+@Test @MainActor func motionAndHighlightResetWithTheirOwnPanes() throws {
+    try withTemporaryDefaults { defaults in
+        let preferences = Preferences(wheelStartDefaults: defaults)
+        preferences.disableAnimations = true
+        preferences.highlightIntensity = 0.9
+        let restored = Preferences(wheelStartDefaults: defaults)
+        #expect(restored.disableAnimations)
+        #expect(restored.highlightIntensity == 0.9)
+        restored.resetAppearance()
+        #expect(restored.highlightIntensity == 0.52)
+        #expect(restored.disableAnimations)
+        restored.resetGeneral()
+        #expect(!restored.disableAnimations)
+    }
+}

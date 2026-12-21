@@ -122,3 +122,25 @@ import Testing
     undo.undo()
     #expect(editor.string == original)
 }
+
+@Test @MainActor func syntaxThemeRecolorsAnOpenDocumentWithoutChangingSelection() throws {
+    _ = NSApplication.shared
+    let editor = LuauTextView(frame: .zero)
+    editor.configure()
+    editor.load("local x = 1")
+    let selection = NSRange(location: 6, length: 1)
+    editor.setSelectedRange(selection)
+    let layout = try #require(editor.layoutManager)
+    var colors: [NSColor] = []
+    for theme in SyntaxTheme.allCases {
+        var options = editor.options
+        options.syntaxTheme = theme
+        editor.apply(options)
+        let color = try #require(layout.temporaryAttribute(
+            .foregroundColor, atCharacterIndex: 0, effectiveRange: nil) as? NSColor)
+        #expect(!colors.contains(color))
+        colors.append(color)
+        #expect(editor.selectedRange() == selection)
+        #expect(editor.string == "local x = 1")
+    }
+}

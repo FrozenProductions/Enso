@@ -35,7 +35,7 @@ final class ScriptWorkspace {
         self.preferences = preferences
         library = store.map(ScriptLibrary.init) ?? .shared
         self.store = library
-        search = EditorSearch(editor: editor)
+        search = EditorSearch(editor: editor, preferences: preferences)
         goToLine = GoToLine(editor: editor)
         editor.configure()
         editor.onEdit = { [weak self] in

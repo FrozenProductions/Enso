@@ -3,9 +3,18 @@ import Testing
 
 @testable import Enso
 
-@Test @MainActor func searchUsesLiteralUTF16RangesAndWraps() {
+@MainActor
+private func makeSearchWorkspace() throws -> (ScriptWorkspace, () -> Void) {
     _ = NSApplication.shared
-    let workspace = ScriptWorkspace()
+    let suite = "EnsoTests." + UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    let workspace = ScriptWorkspace(preferences: EditorPreferences(defaults: defaults))
+    return (workspace, { defaults.removePersistentDomain(forName: suite) })
+}
+
+@Test @MainActor func searchUsesLiteralUTF16RangesAndWraps() throws {
+    let (workspace, cleanup) = try makeSearchWorkspace()
+    defer { cleanup() }
     let editor = workspace.editor
     let search = workspace.search
     editor.load("🌙 a.b axb A.b a.b")
@@ -24,9 +33,9 @@ import Testing
     #expect(editor.string == "🌙 a.b axb A.b a.b")
 }
 
-@Test @MainActor func replaceCurrentAdvancesAndSupportsDeletion() {
-    _ = NSApplication.shared
-    let workspace = ScriptWorkspace()
+@Test @MainActor func replaceCurrentAdvancesAndSupportsDeletion() throws {
+    let (workspace, cleanup) = try makeSearchWorkspace()
+    defer { cleanup() }
     let search = workspace.search
     workspace.editor.load("abc abc abc")
     search.show()
@@ -47,8 +56,8 @@ import Testing
 }
 
 @Test @MainActor func replaceAllIsOneUndoableEdit() throws {
-    _ = NSApplication.shared
-    let workspace = ScriptWorkspace()
+    let (workspace, cleanup) = try makeSearchWorkspace()
+    defer { cleanup() }
     let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 460, height: 300),
                           styleMask: [.titled], backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
@@ -72,9 +81,9 @@ import Testing
     #expect(search.matches.count == 2)
 }
 
-@Test @MainActor func wholeWordUsesIdentifierBoundariesAndLiteralReplacement() {
-    _ = NSApplication.shared
-    let workspace = ScriptWorkspace()
+@Test @MainActor func wholeWordUsesIdentifierBoundariesAndLiteralReplacement() throws {
+    let (workspace, cleanup) = try makeSearchWorkspace()
+    defer { cleanup() }
     let search = workspace.search
     workspace.editor.load("Cat cat_2 scat cat2 écat cat.")
     search.show()
@@ -86,9 +95,9 @@ import Testing
     #expect(workspace.editor.string == "$1 cat_2 scat cat2 écat $1.")
 }
 
-@Test @MainActor func regexCapturesUseTheOriginalMatchForSingleAndAll() {
-    _ = NSApplication.shared
-    let workspace = ScriptWorkspace()
+@Test @MainActor func regexCapturesUseTheOriginalMatchForSingleAndAll() throws {
+    let (workspace, cleanup) = try makeSearchWorkspace()
+    defer { cleanup() }
     let search = workspace.search
     workspace.editor.load("🌙 item12 ITEM34 item56 item78x")
     search.show()
@@ -104,9 +113,9 @@ import Testing
     #expect(workspace.editor.string == "🌙 slot_12 slot_34 slot_56 item78x")
 }
 
-@Test @MainActor func invalidRegexClearsResultsAndZeroWidthMatchesAdvance() {
-    _ = NSApplication.shared
-    let workspace = ScriptWorkspace()
+@Test @MainActor func invalidRegexClearsResultsAndZeroWidthMatchesAdvance() throws {
+    let (workspace, cleanup) = try makeSearchWorkspace()
+    defer { cleanup() }
     let search = workspace.search
     workspace.editor.load("ab ab")
     search.show()
@@ -130,8 +139,8 @@ import Testing
 }
 
 @Test @MainActor func searchSelectionTracksReplacementAndUndo() throws {
-    _ = NSApplication.shared
-    let workspace = ScriptWorkspace()
+    let (workspace, cleanup) = try makeSearchWorkspace()
+    defer { cleanup() }
     let editor = workspace.editor
     let window = NSWindow(contentRect: editor.frame, styleMask: [.titled], backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
@@ -162,9 +171,9 @@ import Testing
     search.close()
 }
 
-@Test @MainActor func selectionEdgesDoNotSplitWordsOrLeakAfterDeletion() {
-    _ = NSApplication.shared
-    let workspace = ScriptWorkspace()
+@Test @MainActor func selectionEdgesDoNotSplitWordsOrLeakAfterDeletion() throws {
+    let (workspace, cleanup) = try makeSearchWorkspace()
+    defer { cleanup() }
     let editor = workspace.editor
     let search = workspace.search
     editor.load("scat cat cats")
@@ -185,9 +194,9 @@ import Testing
     #expect(!search.options.inSelection)
 }
 
-@Test @MainActor func selectionMovesWithEditsBeforeItAndExcludesAdjacentReplacements() {
-    _ = NSApplication.shared
-    let workspace = ScriptWorkspace()
+@Test @MainActor func selectionMovesWithEditsBeforeItAndExcludesAdjacentReplacements() throws {
+    let (workspace, cleanup) = try makeSearchWorkspace()
+    defer { cleanup() }
     let editor = workspace.editor
     let search = workspace.search
     editor.load("a cat!")
@@ -201,4 +210,26 @@ import Testing
     search.replacement = "dog"
     search.replace(all: true)
     #expect(editor.string == "🌙 dogcat")
+}
+
+@Test @MainActor func findFlagsPersistWithoutSelectionAndResetInOpenEditors() throws {
+    _ = NSApplication.shared
+    try withTemporaryDefaults { defaults in
+        let preferences = EditorPreferences(defaults: defaults)
+        let workspace = ScriptWorkspace(preferences: preferences)
+        workspace.editor.load("item ITEM")
+        workspace.editor.setSelectedRange(NSRange(location: 0, length: 4))
+        let search = workspace.search
+        search.show()
+        search.options = EditorSearchOptions(matchCase: true, wholeWord: true, regex: true, inSelection: true)
+        let restored = ScriptWorkspace(preferences: EditorPreferences(defaults: defaults))
+        #expect(restored.search.options == EditorSearchOptions(matchCase: true, wholeWord: true, regex: true))
+        #expect(restored.search.query.isEmpty)
+        search.options.inSelection = false
+        #expect(search.matches.count == 1)
+        preferences.reset()
+        #expect(search.options == EditorSearchOptions())
+        #expect(search.matches.count == 2)
+        #expect(EditorPreferences(defaults: defaults).findOptions.value == EditorSearchOptions())
+    }
 }

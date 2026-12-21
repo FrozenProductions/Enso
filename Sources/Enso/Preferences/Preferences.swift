@@ -27,10 +27,12 @@ final class Preferences: ObservableObject {
         static let size = Double(WheelGeometry.diameter)
         static let glassDimming = 0.65
         static let opacity = 0.72
+        static let highlightIntensity = 0.52
         static let labels = true
         static let zoom = true
         static let hapticFeedback = false
         static let instantKeyboardFocus = false
+        static let disableAnimations = false
         static let duration = 130.0
     }
 
@@ -45,10 +47,12 @@ final class Preferences: ObservableObject {
     @AppStorage var size: Double
     @AppStorage var glassDimming: Double
     @AppStorage var opacity: Double
+    @AppStorage var highlightIntensity: Double
     @AppStorage var labels: Bool
     @AppStorage var zoom: Bool
     @AppStorage var hapticFeedback: Bool
     @AppStorage var instantKeyboardFocus: Bool
+    @AppStorage var disableAnimations: Bool
     @AppStorage var duration: Double
 
     init(wheelStartDefaults: UserDefaults? = nil) {
@@ -63,10 +67,12 @@ final class Preferences: ObservableObject {
         _size = AppStorage(wrappedValue: Defaults.size, "wheelSize", store: wheelStartDefaults)
         _glassDimming = AppStorage(wrappedValue: Defaults.glassDimming, "glassDimming", store: wheelStartDefaults)
         _opacity = AppStorage(wrappedValue: Defaults.opacity, "selectionOpacity", store: wheelStartDefaults)
+        _highlightIntensity = AppStorage(wrappedValue: Defaults.highlightIntensity, "highlightIntensity", store: wheelStartDefaults)
         _labels = AppStorage(wrappedValue: Defaults.labels, "showLabels", store: wheelStartDefaults)
         _zoom = AppStorage(wrappedValue: Defaults.zoom, "zoomIcons", store: wheelStartDefaults)
         _hapticFeedback = AppStorage(wrappedValue: Defaults.hapticFeedback, "wheelHapticFeedback", store: wheelStartDefaults)
         _instantKeyboardFocus = AppStorage(wrappedValue: Defaults.instantKeyboardFocus, "instantKeyboardFocus", store: wheelStartDefaults)
+        _disableAnimations = AppStorage(wrappedValue: Defaults.disableAnimations, "disableAnimations", store: wheelStartDefaults)
         _duration = AppStorage(wrappedValue: Defaults.duration, "animationDuration", store: wheelStartDefaults)
     }
 
@@ -75,6 +81,7 @@ final class Preferences: ObservableObject {
         accent = Defaults.accent
         glassDimming = Defaults.glassDimming
         opacity = Defaults.opacity
+        highlightIntensity = Defaults.highlightIntensity
     }
 
     func resetStartup() {
@@ -90,6 +97,7 @@ final class Preferences: ObservableObject {
         zoom = Defaults.zoom
         hapticFeedback = Defaults.hapticFeedback
         instantKeyboardFocus = Defaults.instantKeyboardFocus
+        disableAnimations = Defaults.disableAnimations
         duration = Defaults.duration
     }
 }

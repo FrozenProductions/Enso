@@ -35,7 +35,7 @@ private struct Keycap: View {
     let pressed: Bool
     let accent: Color
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnsoReduceMotion private var reduceMotion
 
     var body: some View {
         let dark = scheme == .dark

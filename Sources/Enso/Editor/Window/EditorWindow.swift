@@ -107,7 +107,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     private func transition(opening: Bool) {
         let duration = WheelEntrance(
             milliseconds: Preferences.shared.duration,
-            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            reduceMotion: Preferences.shared.disableAnimations || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         ).duration
         let animated = duration > 0 && !window.isMiniaturized && (!opening || !window.isVisible)
         wheel.isMorphing = true

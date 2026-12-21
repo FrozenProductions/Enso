@@ -49,6 +49,7 @@ struct SettingsView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @StateObject private var login = LoginItem()
+    @State private var resetFailure: String?
     @State private var pane = Pane.general
     @Environment(\.luminareTitleBarHeight) private var titleBarHeight
     @ObservedObject var preferences: Preferences
@@ -76,7 +77,15 @@ struct SettingsView: View {
             }
         }
         .ignoresSafeArea()
+        .disableAnimations(preferences.disableAnimations)
         .luminareTint(overridingWith: preferences.accent.color)
+        .alert("Some settings couldn’t be reset", isPresented: Binding(
+            get: { resetFailure != nil }, set: { if !$0 { resetFailure = nil } }
+        )) {
+            Button("OK") { resetFailure = nil }
+        } message: {
+            Text(resetFailure ?? "")
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             shortcuts.stopRecording()
         }
@@ -95,7 +104,17 @@ struct SettingsView: View {
             Divider()
             switch pane {
             case .general:
-                GeneralSettingsView(preferences: preferences)
+                GeneralSettingsView(preferences: preferences) {
+                    preferences.resetGeneral()
+                    preferences.resetAppearance()
+                    preferences.resetStartup()
+                    shortcuts.apply(.standard)
+                    login.setEnabled(false)
+                    EditorPreferences.shared.reset()
+                    AppUpdater.shared.reset()
+                    let errors = [shortcuts.message, login.errorMessage].compactMap { $0 }
+                    if !errors.isEmpty { resetFailure = errors.joined(separator: "\n") }
+                }
             case .appearance:
                 AppearanceSettingsView(preferences: preferences)
             case .shortcutAndStartup:

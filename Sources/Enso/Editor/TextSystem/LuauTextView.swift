@@ -3,7 +3,9 @@ import AppKit
 @MainActor
 final class LuauTextView: NSTextView {
 
-    private static let palette = Dictionary(uniqueKeysWithValues: LuauLexer.Token.Kind.allCases.map { ($0, $0.color) })
+    private static let palettes = Dictionary(uniqueKeysWithValues: SyntaxTheme.allCases.map { theme in
+        (theme, Dictionary(uniqueKeysWithValues: LuauLexer.Token.Kind.allCases.map { ($0, theme.color(for: $0)) }))
+    })
 
     private(set) var options = EditorOptions()
     private var highlighting = LuauHighlighting()
@@ -71,7 +73,37 @@ final class LuauTextView: NSTextView {
             scroll.hasHorizontalScroller = !options.wrapLongLines
         }
         if previous.wrapLongLines != options.wrapLongLines { applyLineWrapping() }
-        if previous.syntaxHighlighting != options.syntaxHighlighting { highlight() }
+        if previous.syntaxHighlighting != options.syntaxHighlighting || previous.syntaxTheme != options.syntaxTheme {
+            highlight()
+        }
+        if previous.cursorStyle != options.cursorStyle {
+            updateInsertionPointStateAndRestartTimer(true)
+            needsDisplay = true
+        }
+    }
+
+    private var cellWidth: CGFloat = 0
+
+    override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
+        guard options.cursorStyle == .block else {
+            super.drawInsertionPoint(in: rect, color: color, turnedOn: flag)
+            return
+        }
+        var block = rect
+        block.size.width = cellWidth
+        if flag {
+            color.withAlphaComponent(0.45).setFill()
+            block.fill()
+        } else {
+            setNeedsDisplay(block)
+        }
+    }
+
+    // AppKit invalidates only the thin insertion point when moving the caret.
+    override func setNeedsDisplay(_ invalidRect: NSRect) {
+        var dirty = invalidRect
+        if options.cursorStyle == .block && dirty.width < cellWidth { dirty.size.width += cellWidth }
+        super.setNeedsDisplay(dirty)
     }
 
     private func applyLineWrapping() {
@@ -94,6 +126,7 @@ final class LuauTextView: NSTextView {
 
     private func applyTypography() {
         let codeFont = options.codeFont
+        cellWidth = (" " as NSString).size(withAttributes: [.font: codeFont]).width
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = options.lineSpacing
         paragraph.tabStops = []
@@ -137,6 +170,7 @@ final class LuauTextView: NSTextView {
 
         // TextKit carries temporary attributes forward across edits. Keep
         // matching runs and clear stale colors only in gaps between tokens.
+        let palette = Self.palettes[options.syntaxTheme]
         func matches(_ color: NSColor?, in range: NSRange) -> Bool {
             var run = NSRange()
             let existing = layout.temporaryAttribute(
@@ -154,7 +188,7 @@ final class LuauTextView: NSTextView {
         }
         for token in update.tokens {
             clearGap(to: token.range.location)
-            let color = Self.palette[token.kind] ?? NSColor.labelColor
+            let color = palette?[token.kind] ?? NSColor.labelColor
             if edit == nil || !matches(color, in: token.range) {
                 layout.addTemporaryAttribute(.foregroundColor, value: color, forCharacterRange: token.range)
             }
@@ -188,29 +222,5 @@ final class LuauTextView: NSTextView {
         let prefix = source.substring(with: NSRange(location: start, length: selection.location - start))
         let indent = prefix.prefix { $0 == " " || $0 == "\t" }
         insertText("\n" + indent, replacementRange: selection)
-    }
-}
-
-extension LuauLexer.Token.Kind {
-    fileprivate var color: NSColor {
-        switch self {
-        case .keyword: Self.tint(dark: 0xD4B5F8, light: 0x765198)
-        case .number, .literal: Self.tint(dark: 0xEAC8A1, light: 0x915723)
-        case .string: Self.tint(dark: 0xADD7BE, light: 0x347351)
-        case .comment: .secondaryLabelColor
-        case .type: Self.tint(dark: 0x99D4DA, light: 0x256B78)
-        case .function: Self.tint(dark: 0xABC9F5, light: 0x40669F)
-        case .builtin: Self.tint(dark: 0xE9B7CA, light: 0x974D70)
-        }
-    }
-
-    private static func tint(dark: Int, light: Int) -> NSColor {
-        NSColor(name: nil) { appearance in
-            let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(
-                srgbRed: CGFloat(rgb >> 16) / 255,
-                green: CGFloat((rgb >> 8) & 255) / 255,
-                blue: CGFloat(rgb & 255) / 255, alpha: 1)
-        }
     }
 }

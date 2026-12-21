@@ -32,10 +32,15 @@ struct AppearanceSettingsView: View {
                     "Selection opacity", value: $preferences.opacity, in: 0.3...1,
                     sliderStep: 0.01, showSliderTicks: false,
                     format: .percent.precision(.fractionLength(0)))
+                LuminareSlider(
+                    "Selection highlight intensity", value: $preferences.highlightIntensity, in: 0...1,
+                    sliderStep: 0.01, showSliderTicks: false,
+                    format: .percent.precision(.fractionLength(0)))
+                .help("Adjust the color inside the selected sector without changing its outline.")
             }
             SettingsResetButton(
                 title: "Reset Appearance",
-                message: "Use the system theme and accent color and restore default glass dimming and selection opacity.",
+                message: "Use the system theme and accent color and restore default glass dimming, selection opacity and highlight intensity.",
                 action: preferences.resetAppearance)
         }
         .luminareSliderLayout(.compact)

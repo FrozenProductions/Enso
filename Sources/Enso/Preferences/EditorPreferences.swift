@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Editor settings stored as a single property list. New fields need a decoding
@@ -9,12 +10,24 @@ struct EditorOptions: Codable, Equatable {
     var fontSize = 14.0
     var lineSpacing = 4.0
     var syntaxHighlighting = true
+    private(set) var storedSyntaxTheme: SyntaxTheme?
+    private(set) var storedCursorStyle: CursorStyle?
     var tabWidth = 4.0
     var insertSpaces = false
     var autoIndent = true
     // Missing values in older settings keep both behaviors enabled.
     private(set) var storedWrapLongLines: Bool?
     private(set) var storedCloseAfterSaving: Bool?
+
+    var syntaxTheme: SyntaxTheme {
+        get { storedSyntaxTheme ?? .standard }
+        set { storedSyntaxTheme = newValue == .standard ? nil : newValue }
+    }
+
+    var cursorStyle: CursorStyle {
+        get { storedCursorStyle ?? .line }
+        set { storedCursorStyle = newValue == .line ? nil : newValue }
+    }
 
     var closeAfterSaving: Bool {
         get { storedCloseAfterSaving ?? true }
@@ -58,6 +71,19 @@ final class EditorPreferences {
     private static let key = "editorOptions"
     private static let sliderDelay: Duration = .milliseconds(150)
     private let defaults: UserDefaults
+    let findOptions: CurrentValueSubject<EditorSearchOptions, Never>
+
+    func saveFindOptions(_ options: EditorSearchOptions) {
+        // A selection belongs to one document and cannot be restored across launches.
+        var saved = options
+        saved.inSelection = false
+        guard saved != findOptions.value else { return }
+        defaults.set(saved.matchCase, forKey: "findMatchCase")
+        defaults.set(saved.wholeWord, forKey: "findWholeWord")
+        defaults.set(saved.regex, forKey: "findRegex")
+        findOptions.send(saved)
+    }
+
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
     // The small settings preview follows every tick. Open documents observe
@@ -83,6 +109,10 @@ final class EditorPreferences {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        findOptions = CurrentValueSubject(EditorSearchOptions(
+            matchCase: defaults.bool(forKey: "findMatchCase"),
+            wholeWord: defaults.bool(forKey: "findWholeWord"),
+            regex: defaults.bool(forKey: "findRegex")))
         var restored = EditorOptions()
         if let data = defaults.data(forKey: Self.key) {
             do {
@@ -108,6 +138,7 @@ final class EditorPreferences {
     }
 
     func reset() {
+        saveFindOptions(EditorSearchOptions())
         options = EditorOptions()
         flush()
     }

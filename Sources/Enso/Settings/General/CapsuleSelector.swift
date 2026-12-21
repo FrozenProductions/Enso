@@ -5,7 +5,7 @@ struct CapsuleSelector<Value: Hashable>: View {
     let options: [Value]
     let title: (Value) -> String
     @Namespace private var indicator
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnsoReduceMotion private var reduceMotion
 
     var body: some View {
         HStack(spacing: 0) {

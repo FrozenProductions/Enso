@@ -34,6 +34,11 @@ final class AppUpdater: ObservableObject {
         controller?.checkForUpdates(nil)
     }
 
+    func reset() {
+        setAutomaticInstallation(false)
+        setAutomaticChecks(true)
+    }
+
     func setAutomaticChecks(_ enabled: Bool) {
         controller?.updater.automaticallyChecksForUpdates = enabled
     }

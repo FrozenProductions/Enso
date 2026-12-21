@@ -40,6 +40,15 @@ struct EditorSettingsView: View {
                     "Line spacing", value: $preferences.options.lineSpacing, in: 0...12,
                     sliderStep: 1, showSliderTicks: false, format: .number, suffix: Text("pt"))
                 LuminareToggle("Syntax highlighting", isOn: $preferences.options.syntaxHighlighting)
+                LuminarePickerMenu("Syntax theme", selection: $preferences.options.syntaxTheme, items: SyntaxTheme.allCases) {
+                    Text($0.title)
+                }
+                .disabled(!preferences.options.syntaxHighlighting)
+                LuminareCompose("Cursor style") {
+                    CapsuleSelector(selection: $preferences.options.cursorStyle, options: CursorStyle.allCases) {
+                        $0.rawValue.capitalized
+                    }
+                }
                 LuminareToggle("Wrap long lines", isOn: $preferences.options.wrapLongLines)
                     .help("Fit long lines to the editor width. Turn off to scroll horizontally.")
                 LuminareToggle("Show line numbers", isOn: $preferences.options.showLineNumbers)

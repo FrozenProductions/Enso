@@ -4,6 +4,8 @@ import SwiftUI
 struct GeneralSettingsView: View {
     @ObservedObject var preferences: Preferences
 
+    let resetAll: () -> Void
+
     var body: some View {
         LuminareForm {
             WheelPreview(size: preferences.size)
@@ -28,16 +30,27 @@ struct GeneralSettingsView: View {
                 LuminareToggle("Enlarge the selected icon", isOn: $preferences.zoom)
                 LuminareToggle("Haptic Feedback", isOn: $preferences.hapticFeedback)
                     .help("Feel a tick on a supported trackpad when moving between wheel options.")
+                LuminareToggle("Disable all animations", isOn: $preferences.disableAnimations)
                 LuminareSlider(
                     "Animation duration", value: $preferences.duration, in: 0...300,
                     sliderStep: 10, showSliderTicks: false, format: .number, suffix: Text("ms"))
+                .disabled(preferences.disableAnimations)
                 LuminareToggle("Instant keyboard focus", isOn: $preferences.instantKeyboardFocus)
+                    .disabled(preferences.disableAnimations)
                     .help("Skip the wheel selection animation when using Tab or Shift-Tab.")
             }
-            SettingsResetButton(
-                title: "Reset General Settings",
-                message: "Restore the wheel’s position, size, labels, zoom, feedback and animation defaults. Open at Home and return to the wheel after closing Settings.",
-                action: preferences.resetGeneral)
+            HStack(spacing: 8) {
+                SettingsResetButton(
+                    title: "Reset General Settings",
+                    message: "Restore the wheel’s position, size, labels, zoom, feedback and animation defaults. Open at Home and return to the wheel after closing Settings.",
+                    action: preferences.resetGeneral)
+                SettingsResetButton(
+                    title: "Reset All Settings",
+                    message: "Restore every pane, including Find options, ⌘E, startup and software updates. Your scripts will stay the same.",
+                    action: resetAll)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .luminareSliderLayout(.compact)
         .luminareFormSpacing(12)

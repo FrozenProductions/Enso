@@ -7,6 +7,11 @@ import Luminare
 class EnsoWindow: LuminareStyledWindow {
     private static let openWindows = NSHashTable<EnsoWindow>.weakObjects()
 
+    override var animationBehavior: NSWindow.AnimationBehavior {
+        get { Preferences.shared.disableAnimations ? .none : super.animationBehavior }
+        set { super.animationBehavior = newValue }
+    }
+
     static var hasOpenWindows: Bool { openWindows.anyObject != nil }
 
     /// Call before showing the window. It stays registered until `close()`,

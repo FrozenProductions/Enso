@@ -23,7 +23,7 @@ struct WheelView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @EnsoReduceMotion private var reduceMotion
 
     private var selectionAnimation: Animation? {
         guard !reduceMotion, !(navigation.visibleFocus != nil && preferences.instantKeyboardFocus) else { return nil }
@@ -137,10 +137,14 @@ struct WheelView: View {
             if let slice = selected {
                 // Resolve rotation in the same update as the selected option, including keyboard changes.
                 let highlight = WheelHighlight(previous: lastHighlight, angle: slice.center)
+                let intensity = preferences.highlightIntensity
                 let sector = WheelSector(innerRadius: innerRadius, degrees: slice.width)
                 sector.fill(
                     LinearGradient(
-                        colors: [preferences.accent.color.opacity(0.52), preferences.accent.color.opacity(0.24)],
+                        colors: [
+                            preferences.accent.color.opacity(intensity),
+                            preferences.accent.color.opacity(intensity * (0.24 / 0.52)),
+                        ],
                         startPoint: .top, endPoint: .center)
                 )
                 .overlay(sector.stroke(.white.opacity(0.55), lineWidth: 1))
