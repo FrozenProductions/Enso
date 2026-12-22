@@ -84,6 +84,38 @@ final class LuauTextView: NSTextView {
 
     private var cellWidth: CGFloat = 0
 
+    override func draw(_ dirtyRect: NSRect) {
+        drawSearchHighlights(in: dirtyRect)
+        super.draw(dirtyRect)
+    }
+
+    private func drawSearchHighlights(in dirtyRect: NSRect) {
+        guard let search, !search.matches.isEmpty, let layout = layoutManager, let container = textContainer else { return }
+        let origin = textContainerOrigin
+        let rect = dirtyRect.offsetBy(dx: -origin.x, dy: -origin.y)
+        let glyphs = layout.glyphRange(forBoundingRect: rect, in: container)
+        let visible = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        guard let first = search.firstMatch(overlapping: visible) else { return }
+        let matches = search.matches
+        let current = search.index
+        let accent = insertionPointColor.withAlphaComponent(0.40)
+        let normal = NSColor.labelColor.withAlphaComponent(0.15)
+        for position in first..<matches.count {
+            let match = matches[position]
+            guard match.location < NSMaxRange(visible) else { break }
+            let range = NSIntersectionRange(match, visible)
+            guard range.length > 0 else { continue }
+            let run = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            (position == current ? accent : normal).setFill()
+            layout.enumerateEnclosingRects(
+                forGlyphRange: run, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0),
+                in: container
+            ) { rect, _ in
+                rect.offsetBy(dx: origin.x, dy: origin.y).fill()
+            }
+        }
+    }
+
     override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
         guard options.cursorStyle == .block else {
             super.drawInsertionPoint(in: rect, color: color, turnedOn: flag)

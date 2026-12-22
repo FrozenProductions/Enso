@@ -37,9 +37,7 @@ final class EditorSearch: NSObject {
     @ObservationIgnored private var history: [String] = []
     @ObservationIgnored private var historyIndex: Int?
     @ObservationIgnored private var draft = ""
-    private var results: [NSTextCheckingResult] = [] {
-        didSet { matches = results.map(\.range) }
-    }
+    @ObservationIgnored private var regexResults: [NSTextCheckingResult] = []
 
     private let preferences: EditorPreferences
     @ObservationIgnored private var findSubscription: AnyCancellable?
@@ -146,10 +144,10 @@ final class EditorSearch: NSObject {
         pending = nil
         patternError = nil
         guard !matches.isEmpty else { return }
-        clearHighlights()
-        results = []
+        regexResults = []
+        matches = []
         index = 0
-        ruler?.setMatches([])
+        invalidateHighlights()
     }
 
     /// Clears stale ranges immediately and waits for typing to pause before searching.
@@ -177,18 +175,26 @@ final class EditorSearch: NSObject {
         do {
             if expression == nil { expression = try options.expression(for: query) }
             guard let expression else { return }
-            results = expression.matches(in: source, options: .withTransparentBounds, range: range)
+            if options.regex {
+                // Preserve original captures and lookaround context for replacement.
+                regexResults = expression.matches(in: source, options: .withTransparentBounds, range: range)
+                matches = regexResults.map(\.range)
+            } else {
+                var ranges: [NSRange] = []
+                expression.enumerateMatches(in: source, options: .withTransparentBounds, range: range) { result, _, _ in
+                    if let result { ranges.append(result.range) }
+                }
+                matches = ranges
+            }
         } catch {
             patternError = error.localizedDescription
             return
         }
         let caret = editor.selectedRange().location
         index = matches.firstIndex { $0.location >= caret } ?? 0
-        ruler?.setMatches(matches)
-        for (position, match) in matches.enumerated() {
-            highlight(match, current: position == index)
-        }
-        if reveal, !matches.isEmpty { editor.scrollRangeToVisible(matches[index]) }
+        guard !matches.isEmpty else { return }
+        invalidateHighlights()
+        if reveal { editor.scrollRangeToVisible(matches[index]) }
     }
 
     private func rememberQuery() {
@@ -231,9 +237,8 @@ final class EditorSearch: NSObject {
     }
 
     private func reveal(_ position: Int) {
-        highlight(matches[index], current: false)
         index = position
-        highlight(matches[index], current: true)
+        invalidateHighlights()
         editor.scrollRangeToVisible(matches[index])
     }
 
@@ -245,16 +250,18 @@ final class EditorSearch: NSObject {
         guard let expression, !matches.isEmpty else { return }
         let source = editor.string
         let original = source as NSString
-        let targets = all ? results[...] : results[index...index]
-        let start = matches[targets.startIndex].location
+        let ranges = matches
+        let targets = all ? ranges.indices : index..<(index + 1)
+        let start = ranges[targets.startIndex].location
         var cursor = start
         var text = ""
-        for result in targets {
-            text += original.substring(with: NSRange(location: cursor, length: result.range.location - cursor))
+        for position in targets {
+            let match = ranges[position]
+            text += original.substring(with: NSRange(location: cursor, length: match.location - cursor))
             text += options.regex
-                ? expression.replacementString(for: result, in: source, offset: 0, template: replacement)
+                ? expression.replacementString(for: regexResults[position], in: source, offset: 0, template: replacement)
                 : replacement
-            cursor = NSMaxRange(result.range)
+            cursor = NSMaxRange(match)
         }
         let range = NSRange(location: start, length: cursor - start)
         editor.breakUndoCoalescing()
@@ -268,22 +275,30 @@ final class EditorSearch: NSObject {
         reveal(matches.firstIndex { range.length == 0 ? $0.location > end : $0.location >= end } ?? 0)
     }
 
-    private var ruler: LineNumberRuler? { editor.enclosingScrollView?.verticalRulerView as? LineNumberRuler }
-
-    func updateAccent() {
-        if !matches.isEmpty { highlight(matches[index], current: true) }
+    func invalidateHighlights() {
+        editor.setNeedsDisplay(editor.visibleRect)
+        editor.enclosingScrollView?.verticalRulerView?.needsDisplay = true
     }
 
-    private func highlight(_ range: NSRange, current: Bool) {
-        if current { ruler?.currentMatch = range.location }
-        guard range.length > 0 else { return }
-        let color: NSColor = current ? editor.insertionPointColor : .labelColor
-        editor.layoutManager?.addTemporaryAttribute(
-            .backgroundColor, value: color.withAlphaComponent(current ? 0.40 : 0.15), forCharacterRange: range)
-    }
+    var currentMatch: NSRange? { matches.indices.contains(index) ? matches[index] : nil }
 
-    private func clearHighlights() {
-        editor.layoutManager?.removeTemporaryAttribute(
-            .backgroundColor, forCharacterRange: NSRange(location: 0, length: editor.textStorage?.length ?? 0))
+    /// Matches are sorted and nonoverlapping. Count a zero-width result at its
+    /// insertion point for ruler dots, even though it has no background to paint.
+    func firstMatch(overlapping range: NSRange) -> Int? {
+        guard range.length > 0 else { return nil }
+        let matches = self.matches
+        var low = 0
+        var high = matches.count
+        while low < high {
+            let mid = low + (high - low) / 2
+            let match = matches[mid]
+            if match.location + max(1, match.length) <= range.location {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        guard low < matches.count, matches[low].location < NSMaxRange(range) else { return nil }
+        return low
     }
 }

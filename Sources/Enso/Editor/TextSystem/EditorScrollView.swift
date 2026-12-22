@@ -32,7 +32,7 @@ struct EditorScrollView: NSViewRepresentable {
         let color = NSColor(accent)
         if editor.insertionPointColor != color {
             editor.insertionPointColor = color
-            editor.search?.updateAccent()
+            editor.search?.invalidateHighlights()
         }
         guard editor.options != options else { return }
         editor.apply(options)

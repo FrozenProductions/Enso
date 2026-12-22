@@ -6,8 +6,6 @@ final class LineNumberRuler: NSRulerView {
     private static let numberInset: CGFloat = 8
     override var isFlipped: Bool { true }
     private var lineStarts: LuauLineIndex { (clientView as? LuauTextView)?.lineStarts ?? LuauLineIndex() }
-    private var matchLines = Set<Int>()
-    var currentMatch: Int? { didSet { needsDisplay = true } }
     private var options = EditorOptions()
     private var relative: Bool { options.relativeNumbers }
     private var measuredDigits = 0
@@ -19,10 +17,6 @@ final class LineNumberRuler: NSRulerView {
             self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification,
             object: editor)
         linesChanged()
-        if let search = editor.search, !search.matches.isEmpty {
-            setMatches(search.matches)
-            currentMatch = search.matches[search.index].location
-        }
     }
 
     @objc private func selectionChanged() {
@@ -49,17 +43,6 @@ final class LineNumberRuler: NSRulerView {
         let width = (digits as NSString).size(withAttributes: [.font: numberFont]).width
         let thickness = max(50, ceil(width) + Self.numberInset * 2 + Self.dotGap + Self.dotSize)
         if ruleThickness != thickness { ruleThickness = thickness }
-    }
-
-    func setMatches(_ matches: [NSRange]) {
-        currentMatch = nil
-        matchLines.removeAll(keepingCapacity: true)
-        let starts = lineStarts
-        for match in matches {
-            let first = Self.currentLine(in: starts, offset: match.location)
-            let last = Self.currentLine(in: starts, offset: max(match.location, NSMaxRange(match) - 1))
-            matchLines.formUnion(first...last)
-        }
     }
 
     func linesChanged() {
@@ -97,7 +80,7 @@ final class LineNumberRuler: NSRulerView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let editor = clientView as? NSTextView, let layout = editor.layoutManager,
+        guard let editor = clientView as? LuauTextView, let layout = editor.layoutManager,
             let container = editor.textContainer, let length = editor.textStorage?.length,
             let clip = scrollView?.contentView
         else { return }
@@ -119,7 +102,8 @@ final class LineNumberRuler: NSRulerView {
         let glyphs = layout.glyphRange(forBoundingRect: visible, in: container)
         let first = glyphs.length > 0 ? layout.characterIndexForGlyph(at: glyphs.location) : length
         let lineStarts = self.lineStarts
-        let activeLine = currentMatch.map { Self.currentLine(in: lineStarts, offset: $0) }
+        let search = editor.search
+        let activeLine = search?.currentMatch.map { Self.currentLine(in: lineStarts, offset: $0.location) }
         let current = relative ? Self.currentLine(in: lineStarts, offset: editor.selectedRange().location) : nil
         let digitCenter = layout.defaultBaselineOffset(for: numberFont) - numberFont.capHeight / 2
         var attributes: [NSAttributedString.Key: Any] = [
@@ -144,7 +128,9 @@ final class LineNumberRuler: NSRulerView {
             let x = bounds.width - Self.numberInset - label.size(withAttributes: attributes).width
             let labelOrigin = CGPoint(x: x, y: point.y + 1)
             label.draw(at: labelOrigin, withAttributes: attributes)
-            if matchLines.contains(index) {
+            // The final line also owns a zero-width match at EOF.
+            let end = index + 1 < lineStarts.count ? lineStarts[index + 1] : length + 1
+            if activeLine != nil, search?.firstMatch(overlapping: NSRange(start..<end)) != nil {
                 let active = index == activeLine
                 editor.insertionPointColor.withAlphaComponent(active ? 1 : 0.45).setFill()
                 let dot = CGRect(
