@@ -142,6 +142,18 @@ final class WheelNavigation {
         focus = items[(current + (backward ? -1 : 1) + items.count) % items.count]
     }
 
+    func applyLibrarySnapshot(_ updated: [ScriptFile]) {
+        switch screen {
+        case .library(let page):
+            let focus = self.focus
+            showScripts(updated, page: page.index)
+            if let focus, controls.contains(focus) { self.focus = focus }
+        case .scriptActions(let file, _):
+            refresh(updated, replacing: file, with: file.url)
+        default: break
+        }
+    }
+
     /// Keeps the action screen open if the target still identifies the selected file.
     /// Otherwise returns to the list and focuses the nearest remaining entry.
     func refresh(_ updated: [ScriptFile], replacing file: ScriptFile, with target: URL?) {

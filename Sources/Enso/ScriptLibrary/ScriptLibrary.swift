@@ -22,7 +22,6 @@ final class ScriptLibrary {
 
     /// Enqueue before suspending. Each job sees the snapshot published by its predecessor,
     /// even when the caller stops waiting for a refresh or a write.
-    @discardableResult
     private func enqueue<Value: Sendable>(
         _ operation: @escaping @Sendable (ScriptStore, inout Snapshot) throws -> Value
     ) -> Task<Value, Error> {
@@ -115,9 +114,9 @@ final class ScriptLibrary {
         }.value
     }
 
-    func saveOrder(_ order: [ScriptFile]) {
+    func saveOrder(_ order: [ScriptFile]) -> Task<Void, Error> {
         enqueue { store, snapshot in
-            store.saveOrder(order)
+            try store.saveOrder(order)
             snapshot.files = store.ordered(snapshot.files)
         }
     }

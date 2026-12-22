@@ -77,15 +77,7 @@ final class WheelPanel: NSPanel {
             do {
                 try await library.refresh(force: force)
                 guard !Task.isCancelled, self?.navigation === navigation, navigation.reorder == nil else { return }
-                switch navigation.screen {
-                case .library(let page):
-                    let focus = navigation.focus
-                    navigation.showScripts(library.files, page: page.index)
-                    if let focus, navigation.controls.contains(focus) { navigation.focus = focus }
-                case .scriptActions(let file, _):
-                    navigation.refresh(library.files, replacing: file, with: file.url)
-                default: break
-                }
+                navigation.applyLibrarySnapshot(library.files)
             } catch {
                 guard !Task.isCancelled, self?.isOpen == true, self?.navigation === navigation else { return }
                 if startingAtLibrary, !library.hasLoaded, case .library = navigation.screen {
@@ -275,7 +267,10 @@ final class WheelPanel: NSPanel {
     private func endDrag(commit: Bool) {
         pageTurn?.cancel()
         pageTurn = nil
-        navigation.finishReorder(commit: commit) { library.saveOrder($0) }
+        navigation.finishReorder(commit: commit) { order in
+            refresh?.cancel()
+            navigation.persistOrder(order, in: library)
+        }
     }
 
     private func drag(_ file: ScriptFile, at location: CGPoint) {

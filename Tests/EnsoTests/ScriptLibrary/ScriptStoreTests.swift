@@ -139,7 +139,7 @@ import Testing
             let store = ScriptStore(directory: directory, orderDefaults: defaults)
             _ = try store.create("one", named: "One")
             let two = try store.create("two", named: "Two")
-            store.saveOrder(try store.list().sorted { $0.name < $1.name })
+            try store.saveOrder(try store.list().sorted { $0.name < $1.name })
             try store.update("edited", at: two, original: "two")
             _ = try store.rename(two, to: "Renamed", original: "edited")
             _ = try store.create("three", named: "Three")

@@ -29,10 +29,11 @@ struct ScriptStore: Sendable {
     }
 
     enum Failure: LocalizedError {
-        case invalidName, duplicate, changed, unavailable, caseOnly
+        case invalidName, duplicate, changed, unavailable, caseOnly, orderNotSaved
 
         var errorDescription: String? {
             switch self {
+            case .orderNotSaved: "Couldn’t save the script order."
             case .invalidName: "Enter a name without slashes, colons, or a leading dot."
             case .duplicate: "A script with this name already exists. Choose another name."
             case .unavailable: "This script is no longer available. Check the refreshed list and try again."
@@ -55,8 +56,19 @@ struct ScriptStore: Sendable {
 
     private var orderKey: String { "scriptOrder." + directory.standardizedFileURL.path }
 
-    func saveOrder(_ files: [ScriptFile]) {
-        orderDefaults.set(files.map { $0.url.lastPathComponent }, forKey: orderKey)
+    func saveOrder(_ files: [ScriptFile]) throws {
+        let names = files.map { $0.url.lastPathComponent }
+        writeOrder(names)
+        // Defaults exposes the effective preference immediately, but disk writes are asynchronous.
+        guard (orderDefaults.stringArray(forKey: orderKey) ?? []) == names else { throw Failure.orderNotSaved }
+    }
+
+    private func writeOrder(_ names: [String]) {
+        if names.isEmpty {
+            orderDefaults.removeObject(forKey: orderKey)
+        } else {
+            orderDefaults.set(names, forKey: orderKey)
+        }
     }
 
     private func replaceInOrder(_ url: URL, with target: URL?) {
@@ -64,7 +76,7 @@ struct ScriptStore: Sendable {
               let index = names.firstIndex(of: url.lastPathComponent) else { return }
         names.remove(at: index)
         if let target { names.insert(target.lastPathComponent, at: index) }
-        orderDefaults.set(names, forKey: orderKey)
+        writeOrder(names)
     }
 
     /// Lists visible, regular `.luau` files in saved order. Files without a saved

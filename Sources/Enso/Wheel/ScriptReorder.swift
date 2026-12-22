@@ -4,7 +4,7 @@ import Foundation
 /// preview even after the pointer has crossed several pages.
 struct ScriptReorder {
     let file: ScriptFile
-    let original: [ScriptFile]
+    var original: [ScriptFile]
     let startPage: Int
     var pointer: CGPoint
     var target: WheelOption?
@@ -55,6 +55,28 @@ extension WheelNavigation {
         preview.remove(at: source)
         preview.insert(file, at: index)
         showScripts(preview, page: index / ScriptPage.capacity, selected: file)
+    }
+
+    /// Enqueue before suspending so a rename or refresh cannot overtake the drop.
+    @MainActor
+    func persistOrder(_ order: [ScriptFile], in library: ScriptLibrary) {
+        let save = library.saveOrder(order)
+        Task { [weak self] in
+            do {
+                try await save.value
+            } catch {
+                NSLog("Couldn’t persist script order: %@", error.localizedDescription)
+                guard let self else { return }
+                // A second drag may already be previewing another order. Only
+                // change what cancellation restores, leaving its preview intact.
+                if reorder?.original == order {
+                    reorder?.original = library.files
+                    return
+                }
+                guard reorder == nil, files == order else { return }
+                applyLibrarySnapshot(library.files)
+            }
+        }
     }
 
     /// Restores the starting page and order on cancellation. A committed drag
