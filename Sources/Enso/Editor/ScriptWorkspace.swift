@@ -21,7 +21,10 @@ final class ScriptWorkspace {
     var onCloseAfterSaving: (() -> Void)?
     /// The baseline for detecting edits and checking for changes on disk. A new
     /// draft starts clean even when the tour supplies sample text.
-    private var original = ""
+    private var original = "" {
+        didSet { originalUTF16 = Array(original.utf16) }
+    }
+    @ObservationIgnored private var originalUTF16: [UInt16] = []
     private var url: URL?
     private var hasChosenName = false
     private(set) var name = ScriptName.untitled
@@ -38,11 +41,11 @@ final class ScriptWorkspace {
         search = EditorSearch(editor: editor, preferences: preferences)
         goToLine = GoToLine(editor: editor)
         editor.configure()
-        editor.onEdit = { [weak self] in
+        editor.onEdit = { [weak self] range in
             guard let self else { return }
             editRevision += 1
             search.scheduleRefresh()
-            setEdited(!editor.string.utf8.elementsEqual(original.utf8))
+            setEdited(differsFromOriginal(in: range))
         }
     }
 
@@ -250,6 +253,21 @@ final class ScriptWorkspace {
         setTitle(target.deletingPathExtension().lastPathComponent)
         original = text
         setEdited(!editor.string.utf8.elementsEqual(text.utf8))
+    }
+
+    private func differsFromOriginal(in range: NSRange?) -> Bool {
+        // TextKit offsets are UTF-16. Check the storage directly before bridging the whole buffer.
+        if let storage = editor.textStorage {
+            guard storage.length == originalUTF16.count else { return true }
+            if let range, let offsets = Range(range), offsets.upperBound <= storage.length {
+                let text = storage.mutableString
+                for offset in offsets where text.character(at: offset) != originalUTF16[offset] {
+                    return true
+                }
+            }
+        }
+        // A matching edit can leave earlier changes elsewhere in the script.
+        return !editor.string.utf8.elementsEqual(original.utf8)
     }
 
     private func setEdited(_ edited: Bool) {

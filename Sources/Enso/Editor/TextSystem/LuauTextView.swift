@@ -12,7 +12,7 @@ final class LuauTextView: NSTextView {
     private var pendingEdit: LuauHighlighting.Edit?
     var lineStarts: LuauLineIndex { highlighting.starts }
     weak var search: EditorSearch?
-    var onEdit: (() -> Void)?
+    var onEdit: ((NSRange?) -> Void)?
 
     /// Returns a safe starting point for scanning up to the caret. With syntax
     /// highlighting off, only the start of the document has a known lexer state.
@@ -151,8 +151,9 @@ final class LuauTextView: NSTextView {
 
     override func didChangeText() {
         super.didChangeText()
-        highlight(edit: pendingEdit)
-        onEdit?()
+        let edit = pendingEdit
+        highlight(edit: edit)
+        onEdit?(edit?.range)
     }
 
     private func highlight(edit: LuauHighlighting.Edit? = nil) {

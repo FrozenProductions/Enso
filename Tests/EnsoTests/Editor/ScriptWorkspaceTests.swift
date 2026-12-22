@@ -181,3 +181,39 @@ private func makeDirtyWorkspace(store: ScriptStore) async throws -> (
         #expect(try library.list().map(\.name) == ["New"])
     }
 }
+
+@Test @MainActor func largeScriptTracksSameLengthEditsAtEnd() async throws {
+    _ = NSApplication.shared
+    try await withTemporaryStore { store in
+        let workspace = ScriptWorkspace(store: store)
+        let script = String(repeating: "local x = 1\n", count: 8_533) + "return 1"
+        try #require(await workspace.openDocument(nil, draft: script) { true })
+        let last = NSRange(location: script.utf16.count - 1, length: 1)
+        for index in 0..<200 {
+            workspace.editor.insertText(index.isMultiple(of: 2) ? "2" : "3", replacementRange: last)
+            #expect(!workspace.canCloseImmediately)
+        }
+        workspace.editor.insertText("1", replacementRange: last)
+        #expect(workspace.canCloseImmediately)
+    }
+}
+
+@Test @MainActor func restoringOneEditKeepsOtherUnicodeChangesDirty() async throws {
+    _ = NSApplication.shared
+    try await withTemporaryStore { store in
+        let workspace = ScriptWorkspace(store: store)
+        // Reordering these combining marks preserves canonical equality and both encoded lengths.
+        let original = "a\u{301}\u{323}"
+        let reordered = "a\u{323}\u{301}"
+        try #require(await workspace.openDocument(nil, draft: original + "1") { true })
+        let first = NSRange(location: 0, length: original.utf16.count)
+        let last = NSRange(location: NSMaxRange(first), length: 1)
+        workspace.editor.insertText(reordered, replacementRange: first)
+        #expect(!workspace.canCloseImmediately)
+        workspace.editor.insertText("2", replacementRange: last)
+        workspace.editor.insertText("1", replacementRange: last)
+        #expect(!workspace.canCloseImmediately)
+        workspace.editor.insertText(original, replacementRange: first)
+        #expect(workspace.canCloseImmediately)
+    }
+}

@@ -51,7 +51,7 @@ import Testing
     let original = String(repeating: "local wide_text = 12345 ", count: 40) + "\nreturn 42"
     editor.load(original)
     var edits = 0
-    editor.onEdit = {
+    editor.onEdit = { _ in
         edits += 1
         window.isDocumentEdited = true
     }
