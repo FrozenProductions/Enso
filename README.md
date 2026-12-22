@@ -39,6 +39,8 @@ Use your own path if you installed Enso somewhere else.
 2. Type `print("Hello, world!")` and press **⌘S**. Enter a name such as `Hello` and choose **Save**. To keep editing after this and future saves, uncheck **Close editor after saving** before you save.
 3. By default, the editor closes and returns you to **Scripts**. Choose **View Scripts → Hello → Open** to edit your file again.
 
+Until you quit, Enso remembers your cursor or selection and scroll position for the last 50 scripts you closed.
+
 Prefer the keyboard? Use **Tab** or **⇧Tab** to move around the wheel and **Return** or **Space** to select. **Esc** backs out of a script’s actions or dismisses the wheel. Enso keeps listening for your shortcut until you choose **Quit**.
 
 Press **⌘Return** in the editor to send the current code to the local executor. For new or edited scripts, choose **Save & Execute**, **Execute Without Saving**, or **Cancel**. The editor stays open and shows whether the send succeeded.

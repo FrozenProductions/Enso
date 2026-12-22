@@ -120,6 +120,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     }
 
     func closeAfterTrash(_ url: URL) {
+        defer { workspace.forgetPosition(for: url) }
         guard workspace.matches(url), workspace.canCloseImmediately else { return }
         workspace.didClose()
         wheel.presentation.state.editorTarget = nil

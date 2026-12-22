@@ -21,16 +21,20 @@ final class LuauTextView: NSTextView {
         return highlighting.checkpoint(at: offset)
     }
 
-    /// Replaces the document and resets selection, scroll position and undo history.
+    /// Replaces the document and resets undo history. New documents start at the top.
     /// Use for document switches, since undo cannot recover the previous buffer.
-    func load(_ text: String) {
+    func load(_ text: String, restoring position: DocumentPosition? = nil) {
         breakUndoCoalescing()
         string = text
         // TextKit can register undo operations on its own helper objects.
         undoManager?.removeAllActions()
-        setSelectedRange(NSRange(location: 0, length: 0))
-        scrollToBeginningOfDocument(nil)
         highlight()
+        if let position {
+            restore(position)
+        } else {
+            setSelectedRange(NSRange(location: 0, length: 0))
+            scrollToBeginningOfDocument(nil)
+        }
     }
 
     func configure() {

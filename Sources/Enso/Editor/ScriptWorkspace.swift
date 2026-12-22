@@ -26,6 +26,7 @@ final class ScriptWorkspace {
         didSet { originalUTF16 = Array(original.utf16) }
     }
     @ObservationIgnored private var originalUTF16: [UInt16] = []
+    @ObservationIgnored private var positions = DocumentPositions()
     private var url: URL?
     private var hasChosenName = false
     private(set) var name = ScriptName.untitled
@@ -73,6 +74,7 @@ final class ScriptWorkspace {
         isBusy = true
         defer { isBusy = false }
         let store = source.flatMap { $0.directory == library.directory ? nil : ScriptLibrary(store: $0) } ?? library
+        let destination: URL?
         if let file {
             if matches(file.url) {
                 try await store.validate(file)
@@ -87,7 +89,7 @@ final class ScriptWorkspace {
                 text = try await store.read(item)
                 guard revision == editRevision else { return false }
             }
-            url = item.url
+            destination = item.url
             original = text
             setTitle(item.name)
         } else {
@@ -95,20 +97,32 @@ final class ScriptWorkspace {
             let revision = editRevision
             let title = try await store.availableName()
             guard revision == editRevision else { return false }
-            url = nil
+            destination = nil
             original = draft
             setTitle(title)
         }
+        let position = destination.flatMap { positions.take($0) }
+        rememberPosition()
+        url = destination
         self.store = store
         notice = nil
         naming = nil
         hasChosenName = file != nil
         search.close()
         goToLine.close()
-        editor.load(original)
+        editor.load(original, restoring: position)
         setEdited(false)
         focus()
         return true
+    }
+
+    private func rememberPosition() {
+        guard let url else { return }
+        positions.remember(editor.documentPosition, for: url)
+    }
+
+    func forgetPosition(for url: URL) {
+        _ = positions.take(url)
     }
 
     func matches(_ item: URL) -> Bool { url?.standardizedFileURL == item.standardizedFileURL }
@@ -253,6 +267,7 @@ final class ScriptWorkspace {
         let text = editor.string
         let target = try await store.save(
             text, at: newName == nil ? url : nil, name: newName ?? name, original: original)
+        if newName != nil { rememberPosition() }
         url = target
         hasChosenName = true
         setTitle(target.deletingPathExtension().lastPathComponent)
@@ -324,6 +339,7 @@ final class ScriptWorkspace {
     }
 
     func didClose() {
+        rememberPosition()
         search.close()
         goToLine.close()
         url = nil
