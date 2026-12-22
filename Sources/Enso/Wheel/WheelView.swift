@@ -1,11 +1,11 @@
 import SwiftUI
 
 struct WheelView: View {
-    private let innerRadius = WheelGeometry.innerRadius
+    private let innerRadius = WheelMetrics.innerRadius
     @ObservedObject private var preferences = Preferences.shared
     var navigation = WheelNavigation()
-    var diameter = WheelGeometry.diameter
-    private var ratio: CGFloat { diameter / WheelGeometry.diameter }
+    var diameter = WheelMetrics.diameter
+    private var ratio: CGFloat { diameter / WheelMetrics.diameter }
     private var screen: WheelScreen { navigation.screen }
     /// Supplies a fallback highlight for previews and suppresses live executor monitoring.
     @State private var previewReady = false
@@ -62,7 +62,7 @@ struct WheelView: View {
             items(for: layout, selected: selected, rotation: pose.rotation)
                 .animation(reduceMotion ? nil : .easeInOut(duration: preferences.duration / 1000), value: screen)
                 .opacity(pose.progress)
-                .scaleEffect(ringDiameter / WheelGeometry.diameter)
+                .scaleEffect(ringDiameter / WheelMetrics.diameter)
             centerLabel(tooltip)
                 .foregroundStyle(.primary)
                 .shadow(color: glassShadow, radius: 1.5, y: 1)
@@ -162,12 +162,12 @@ struct WheelView: View {
             }
             if case .scriptActions = screen {
                 Path { path in
-                    let center = CGPoint(x: WheelGeometry.diameter / 2, y: WheelGeometry.diameter / 2)
+                    let center = CGPoint(x: WheelMetrics.diameter / 2, y: WheelMetrics.diameter / 2)
                     for slice in layout.sectors {
                         let angle = slice.center - slice.width / 2
                         path.move(to: WheelGeometry.point(center: center, angle: angle, radius: innerRadius + 2))
                         path.addLine(to: WheelGeometry.point(center: center, angle: angle,
-                                                            radius: WheelGeometry.diameter / 2 - 2))
+                                                            radius: WheelMetrics.diameter / 2 - 2))
                     }
                 }
                 .stroke(.primary.opacity(0.25), lineWidth: 1)
@@ -195,13 +195,13 @@ struct WheelView: View {
                 }
             }
             // Anchor to the ring’s coordinate space, even when the screen contains differently sized labels.
-            .frame(width: WheelGeometry.diameter, height: WheelGeometry.diameter)
+            .frame(width: WheelMetrics.diameter, height: WheelMetrics.diameter)
             // Orbit the icons while the inverse rotation above keeps each glyph upright.
             .rotationEffect(rotation)
             .id(screen)
             .transition(.scale(scale: screen == .scripts ? 0.72 : 1.15).combined(with: .opacity))
         }
-        .frame(width: WheelGeometry.diameter, height: WheelGeometry.diameter)
+        .frame(width: WheelMetrics.diameter, height: WheelMetrics.diameter)
         .animation(selectionAnimation, value: hovered)
     }
 
@@ -251,11 +251,12 @@ struct WheelView: View {
     }
 }
 
-private struct WheelRing: Shape {
+struct WheelRing: Shape {
     func path(in rect: CGRect) -> Path {
         guard !rect.isEmpty else { return Path() }
         let diameter = min(rect.width, rect.height)
-        let inset = diameter * (0.5 - WheelGeometry.innerRadius / WheelGeometry.diameter)
+        let radii = WheelGeometry.ringRadii(for: diameter)
+        let inset = radii.upperBound - radii.lowerBound
         // Reverse the inner contour to cut a hole without a boolean path operation per frame.
         var ring = Path(ellipseIn: rect)
         let mirror = CGAffineTransform(translationX: 0, y: 2 * rect.midY).scaledBy(x: 1, y: -1)

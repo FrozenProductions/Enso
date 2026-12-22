@@ -15,7 +15,6 @@ enum AppTheme: String, CaseIterable {
 @MainActor
 final class Preferences: ObservableObject {
     static let shared = Preferences()
-    static let sizes = 280.0...480.0
 
     private enum Defaults {
         static let theme = AppTheme.auto
@@ -24,7 +23,7 @@ final class Preferences: ObservableObject {
         static let wheelStartScreen = WheelStartScreen.home
         static let returnAfterSettings = true
         static let wheelPosition = WheelPosition.center
-        static let size = Double(WheelGeometry.diameter)
+        static let size = Double(WheelMetrics.diameter)
         static let glassDimming = 0.65
         static let opacity = 0.72
         static let highlightIntensity = 0.52

@@ -98,7 +98,7 @@ struct MorphShape {
             width: ring.width + (destination.width - ring.width) * progress,
             height: ring.height + (destination.height - ring.height) * progress)
         let radius = ring.width / 2 * (1 - progress) + 16 * progress
-        let hole = ring.width * WheelGeometry.innerRadius / WheelGeometry.diameter * max(0, 1 - progress * 2)
+        let hole = WheelGeometry.ringRadii(for: ring.width).lowerBound * max(0, 1 - progress * 2)
         let path = CGMutablePath()
         path.addRoundedRect(in: rect, cornerWidth: radius, cornerHeight: radius)
         if hole > 0 {

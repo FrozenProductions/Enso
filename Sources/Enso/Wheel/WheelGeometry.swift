@@ -12,25 +12,37 @@ enum WheelPosition: String {
     }
 }
 
-/// Shared layout and hit testing for the ring. Coordinates start at the top left,
-/// with angles increasing clockwise from the top.
-enum WheelGeometry {
+enum WheelMetrics {
     static let iconRadius: CGFloat = 124
     static let diameter: CGFloat = 368
     static let innerRadius: CGFloat = 68
+    static let panelInset: CGFloat = 40
+    static let sizes = 280.0...480.0
 
+    static func panelSide(for size: CGFloat) -> CGFloat {
+        size + 2 * panelInset
+    }
+}
+
+/// Shared layout and hit testing for the ring. Coordinates start at the top left,
+/// with angles increasing clockwise from the top.
+enum WheelGeometry {
     static func point(center: CGPoint, angle: Double, radius: CGFloat) -> CGPoint {
         let radians = angle * .pi / 180
         return CGPoint(x: center.x + sin(radians) * radius, y: center.y - cos(radians) * radius)
     }
 
-    static func iconCenter(angle: Double, size: CGFloat = diameter) -> CGPoint {
+    static func iconCenter(angle: Double, size: CGFloat = WheelMetrics.diameter) -> CGPoint {
         let center = CGPoint(x: size / 2, y: size / 2)
-        return point(center: center, angle: angle, radius: iconRadius * size / diameter)
+        return point(center: center, angle: angle, radius: WheelMetrics.iconRadius * size / WheelMetrics.diameter)
+    }
+
+    static func ringRadii(for size: CGFloat) -> ClosedRange<CGFloat> {
+        (WheelMetrics.innerRadius * size / WheelMetrics.diameter)...(size / 2)
     }
 
     static func contains(distance: CGFloat, size: CGFloat) -> Bool {
-        (innerRadius * size / diameter...size / 2).contains(distance)
+        ringRadii(for: size).contains(distance)
     }
 }
 

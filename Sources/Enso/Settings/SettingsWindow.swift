@@ -20,12 +20,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     init(preferences: Preferences = .shared) {
         self.preferences = preferences
         let window = SettingsStyledWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 712, height: 620),
+            contentRect: NSRect(origin: .zero, size: WindowMetrics.settingsSize),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false
         )
         window.host(SettingsView(preferences: preferences), title: "Enso Settings")
-        window.contentMinSize = NSSize(width: 660, height: 440)
-        window.setContentSize(NSSize(width: 712, height: 620))
+        window.contentMinSize = WindowMetrics.settingsMinimum
+        window.setContentSize(WindowMetrics.settingsSize)
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         window.layoutIfNeeded()

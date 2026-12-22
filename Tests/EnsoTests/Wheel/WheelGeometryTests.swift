@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import Testing
 
 @testable import Enso
@@ -12,7 +12,7 @@ import Testing
     #expect(WheelPosition.cursor.center(screen: screen, pointer: corner, diameter: 400) == CGPoint(x: -1400, y: 820))
 }
 
-@Test(arguments: [280.0, 480.0])
+@Test(arguments: [CGFloat(WheelMetrics.sizes.lowerBound), CGFloat(WheelMetrics.sizes.upperBound)])
 func wheelClickTargets(size: CGFloat) {
     let files = wheelTestScripts(7)
     let screens: [WheelScreen] = [
@@ -31,10 +31,16 @@ func wheelClickTargets(size: CGFloat) {
         }
     }
     let main = WheelLayout(.main)
-    let inner = WheelGeometry.innerRadius * size / WheelGeometry.diameter
+    let radii = WheelGeometry.ringRadii(for: size)
+    let inner = radii.lowerBound
+    let rect = CGRect(x: 17, y: 23, width: size, height: size)
+    let path = WheelRing().path(in: rect)
+    #expect(WheelGeometry.contains(distance: inner, size: size))
+    #expect(WheelGeometry.contains(distance: size / 2, size: size))
     for radius in [0, inner - 1, inner + 1, size / 2 - 1, size / 2 + 1] {
         let point = CGPoint(x: radius, y: 0)
         let expected: WheelOption? = radius > inner && radius < size / 2 ? .roblox : nil
+        #expect(path.contains(CGPoint(x: rect.midX + radius, y: rect.midY)) == (expected != nil))
         #expect(main.slice(at: point, size: size)?.option == expected)
     }
 }

@@ -52,7 +52,7 @@ import Testing
 @Test func scriptActionBoundaries() {
     let file = wheelTestScripts(1)[0]
     let screen = WheelScreen.scriptActions(file, page: 1)
-    let size = WheelGeometry.diameter
+    let size = WheelMetrics.diameter
     let layout = WheelLayout(screen)
     let execute = WheelOption.scriptAction(.execute, file)
     let open = WheelOption.scriptAction(.open, file)
@@ -62,7 +62,7 @@ import Testing
         (247.5, delete, .back), (292.5, .back, open),
     ] {
         for (angle, expected) in [(boundary - 0.01, before), (boundary + 0.01, after)] {
-            let point = WheelGeometry.point(center: .zero, angle: angle, radius: WheelGeometry.iconRadius)
+            let point = WheelGeometry.point(center: .zero, angle: angle, radius: WheelMetrics.iconRadius)
             #expect(layout.slice(at: point, size: size)?.option == expected)
         }
         #expect(screen.sectors.filter { $0.contains(boundary) }.map(\.option) == [after])

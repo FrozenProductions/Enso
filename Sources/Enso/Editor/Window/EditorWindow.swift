@@ -14,7 +14,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     init(wheel: WheelPanel) {
         workspace = ScriptWorkspace()
         self.wheel = wheel
-        let size = NSSize(width: 840, height: 560)
+        let size = WindowMetrics.editorSize
         window = ScriptWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -23,14 +23,14 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         window.delegate = self
         window.workspace = workspace
         window.animationBehavior = .none
-        window.title = "Untitled.luau"
+        window.title = ScriptName.untitled + ScriptName.suffix
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isOpaque = false
         window.backgroundColor = NSColor.white.withAlphaComponent(0.001)
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        window.contentMinSize = NSSize(width: 460, height: 300)
+        window.contentMinSize = WindowMetrics.editorMinimum
 
         workspace.window = window
         let container = NSView(frame: NSRect(origin: .zero, size: size))

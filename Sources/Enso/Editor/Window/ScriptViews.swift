@@ -11,7 +11,7 @@ struct ScriptNotch: View {
             workspace.beginNaming(.rename)
         } label: {
             HStack(spacing: 6) {
-                Text(workspace.name + ".luau")
+                Text(workspace.name + ScriptName.suffix)
                     .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -103,7 +103,7 @@ private struct ScriptNamePopover: View {
                     .padding(.horizontal, 10)
                     .frame(height: 32)
                     .luminareSurface(style: .flat)
-                Text(".luau").foregroundStyle(.secondary)
+                Text(ScriptName.suffix).foregroundStyle(.secondary)
             }
             if let error = workspace.nameError {
                 Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)

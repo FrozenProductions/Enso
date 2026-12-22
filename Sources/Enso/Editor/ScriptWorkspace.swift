@@ -24,7 +24,7 @@ final class ScriptWorkspace {
     private var original = ""
     private var url: URL?
     private var hasChosenName = false
-    private(set) var name = "Untitled"
+    private(set) var name = ScriptName.untitled
     private var hasUnsavedChanges = false
     var naming: Naming?
     var proposedName = ""
@@ -259,7 +259,7 @@ final class ScriptWorkspace {
 
     private func setTitle(_ title: String) {
         name = title
-        window?.title = title + ".luau"
+        window?.title = title + ScriptName.suffix
     }
 
     var canCloseImmediately: Bool { !isBusy && !hasUnsavedChanges }

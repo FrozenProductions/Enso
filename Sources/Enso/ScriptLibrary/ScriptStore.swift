@@ -74,7 +74,7 @@ struct ScriptStore: Sendable {
         let manager = FileManager.default
         let urls = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
         let files = try urls.compactMap { url -> ScriptFile? in
-            guard url.pathExtension == "luau" else { return nil }
+            guard url.pathExtension == ScriptName.fileExtension else { return nil }
             let attributes = try manager.attributesOfItem(atPath: url.path)
             guard attributes[.type] as? FileAttributeType == .typeRegular else { return nil }
             return ScriptFile(url: url, modified: attributes[.modificationDate] as? Date ?? .distantPast,
@@ -95,26 +95,15 @@ struct ScriptStore: Sendable {
         }
     }
 
-    private func filenameKey(_ filename: String) -> String {
-        filename.folding(options: .caseInsensitive, locale: nil)
-    }
-
-    private func occupiedFilenames(excluding current: URL? = nil) throws -> Set<String> {
+    private func occupiedFilenames(excluding current: URL? = nil) throws -> ScriptName.Occupied {
         try prepareDirectory()
         // Directories, symlinks, and differently-cased extensions also reserve names.
         let entries = try FileManager.default.contentsOfDirectory(atPath: directory.path)
-        return Set(entries.filter { $0 != current?.lastPathComponent }.map(filenameKey))
+        return ScriptName.Occupied(entries, excluding: current?.lastPathComponent)
     }
 
     func availableName() throws -> String {
-        let names = try occupiedFilenames()
-        var name = "Untitled"
-        var index = 1
-        while names.contains(filenameKey(name + ".luau")) {
-            index += 1
-            name = "Untitled \(index)"
-        }
-        return name
+        try occupiedFilenames().availableName()
     }
 
     func read(_ url: URL) throws -> String {
@@ -143,7 +132,7 @@ struct ScriptStore: Sendable {
     /// the recorded file number has changed.
     func member(_ file: ScriptFile) throws -> ScriptFile {
         let url = file.url.standardizedFileURL
-        guard url.isFileURL, url.pathExtension == "luau", !url.lastPathComponent.hasPrefix("."),
+        guard url.isFileURL, url.pathExtension == ScriptName.fileExtension, !url.lastPathComponent.hasPrefix("."),
               url.deletingLastPathComponent().path.utf8.elementsEqual(directory.standardizedFileURL.path.utf8)
         else { throw Failure.unavailable }
         try prepareDirectory()
@@ -177,7 +166,7 @@ struct ScriptStore: Sendable {
             guard renameatx_np(AT_FDCWD, url.path, AT_FDCWD, target.path, UInt32(RENAME_EXCL)) == 0 else {
                 let code = errno
                 if code == EEXIST {
-                    if target.lastPathComponent.caseInsensitiveCompare(url.lastPathComponent) == .orderedSame {
+                    if ScriptName.key(target.lastPathComponent) == ScriptName.key(url.lastPathComponent) {
                         throw Failure.caseOnly
                     }
                     throw Failure.duplicate
@@ -192,17 +181,9 @@ struct ScriptStore: Sendable {
     /// Validates a proposed name and returns its `.luau` URL without reserving it.
     /// Pass the current URL for a rename so a change in capitalization is allowed.
     func destination(_ proposed: String, excluding current: URL? = nil) throws -> URL {
-        var name = proposed.trimmingCharacters(in: .whitespacesAndNewlines)
-        if name.lowercased().hasSuffix(".luau") {
-            name.removeLast(5)
-            name = name.trimmingCharacters(in: .whitespaces)
-        }
-        guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains(":"),
-            name.rangeOfCharacter(from: .controlCharacters) == nil
-        else { throw Failure.invalidName }
+        let name = try ScriptName(proposed)
         let names = try occupiedFilenames(excluding: current)
-        let filename = name + ".luau"
-        guard !names.contains(filenameKey(filename)) else { throw Failure.duplicate }
-        return directory.appending(component: filename)
+        guard !names.contains(name) else { throw Failure.duplicate }
+        return directory.appending(component: name.filename)
     }
 }

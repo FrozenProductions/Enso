@@ -5,9 +5,7 @@ import SwiftUI
 final class WheelPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
-    private static let margin: CGFloat = 80
-
-    var ringFrame: CGRect { frame.insetBy(dx: Self.margin / 2, dy: Self.margin / 2) }
+    var ringFrame: CGRect { frame.insetBy(dx: WheelMetrics.panelInset, dy: WheelMetrics.panelInset) }
     var isMorphing = false
 
     var isOpen: Bool { isVisible && !isDismissing }
@@ -34,7 +32,7 @@ final class WheelPanel: NSPanel {
 
     init(library: ScriptLibrary = .shared) {
         self.library = library
-        let side = WheelGeometry.diameter + Self.margin
+        let side = WheelMetrics.panelSide(for: WheelMetrics.diameter)
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: side, height: side),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -159,7 +157,7 @@ final class WheelPanel: NSPanel {
                 ?? NSScreen.main
         else { return }
         let size = CGFloat(Preferences.shared.size)
-        let side = size + Self.margin
+        let side = WheelMetrics.panelSide(for: size)
         entranceLink?.invalidate()
         entranceLink = nil
         isDismissing = false

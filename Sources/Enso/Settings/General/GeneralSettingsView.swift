@@ -22,7 +22,7 @@ struct GeneralSettingsView: View {
                     }
                 }
                 LuminareSlider(
-                    "Wheel size", value: $preferences.size, in: Preferences.sizes,
+                    "Wheel size", value: $preferences.size, in: WheelMetrics.sizes,
                     sliderStep: 8, showSliderTicks: false, format: .number, suffix: Text("pt"))
             }
             LuminareSection {
@@ -64,7 +64,7 @@ private struct WheelPreview: View {
     var body: some View {
         WheelView(diameter: size * Self.scale, previewOption: .settings)
             .frame(maxWidth: .infinity)
-            .frame(height: Preferences.sizes.upperBound * Self.scale)
+            .frame(height: WheelMetrics.sizes.upperBound * Self.scale)
             .accessibilityHidden(true)
     }
 }
