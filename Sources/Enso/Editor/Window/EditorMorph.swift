@@ -42,10 +42,33 @@ final class EditorMorph {
         surface.layer?.addSublayer(image)
 
         editor.layoutIfNeeded()
-        if let view = editor.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
-            view.cacheDisplay(in: view.bounds, to: bitmap)
-            image.contents = bitmap.cgImage
+        if let view = editor.contentView {
+            image.contents = Self.snapshot(of: view)
         }
+    }
+
+    /// Keep the default Retina editor sharp and limit larger transition images to about 8 MiB.
+    private static let pixelBudget: CGFloat = 1920 * 1080
+
+    static func snapshot(of view: NSView) -> CGImage? {
+        let bounds = view.bounds
+        guard !bounds.isEmpty else { return nil }
+        let backing = view.convertToBacking(bounds)
+        let bitmap: NSBitmapImageRep?
+        if backing.width * backing.height <= pixelBudget {
+            bitmap = view.bitmapImageRepForCachingDisplay(in: bounds)
+        } else {
+            let scale = sqrt(pixelBudget / (bounds.width * bounds.height))
+            bitmap = NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: max(1, Int(bounds.width * scale)),
+                pixelsHigh: max(1, Int(bounds.height * scale)), bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
+            // Map the full point-space bounds into the smaller bitmap without resizing the editor.
+            bitmap?.size = bounds.size
+        }
+        guard let bitmap else { return nil }
+        view.cacheDisplay(in: bounds, to: bitmap)
+        return bitmap.cgImage
     }
 
     func run(completion: @escaping () -> Void) {
