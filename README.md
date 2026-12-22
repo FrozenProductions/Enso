@@ -55,7 +55,8 @@ Choose **Settings → About → Show in Finder** to open the library. Drop exist
 
 - **Edit a file elsewhere** with **File → Open…** (⌘O). Save updates the original in place. **Save a Copy…** (⇧⌘S) creates a file beside it. If the editor stays open, you’ll be editing the copy.
 - **Rename a script** by clicking its filename in the editor.
-- **Reorder scripts** by holding **⌘** while dragging. Hover over a page arrow to change pages. Newest edits appear first until you set a custom order.
+- **Switch pages** by clicking the previous or next arrow.
+- **Reorder scripts** by holding **⌘** and dragging a script to a new slot. To move it to another page, pause over a page arrow for half a second while dragging. Newest edits appear first until you set a custom order.
 - **Remove a script** by choosing **Delete → Move to Trash**. You can recover it from the Mac’s Trash.
 
 ## Make Enso yours
