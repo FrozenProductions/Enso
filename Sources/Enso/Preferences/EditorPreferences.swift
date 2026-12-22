@@ -68,7 +68,6 @@ struct EditorOptions: Codable, Equatable {
 @Observable
 final class EditorPreferences {
     static let shared = EditorPreferences()
-    private static let key = "editorOptions"
     private static let sliderDelay: Duration = .milliseconds(150)
     private let defaults: UserDefaults
     let findOptions: CurrentValueSubject<EditorSearchOptions, Never>
@@ -78,9 +77,9 @@ final class EditorPreferences {
         var saved = options
         saved.inSelection = false
         guard saved != findOptions.value else { return }
-        defaults.set(saved.matchCase, forKey: "findMatchCase")
-        defaults.set(saved.wholeWord, forKey: "findWholeWord")
-        defaults.set(saved.regex, forKey: "findRegex")
+        defaults.set(saved.matchCase, forKey: AppPreferenceKey.findMatchCase.rawValue)
+        defaults.set(saved.wholeWord, forKey: AppPreferenceKey.findWholeWord.rawValue)
+        defaults.set(saved.regex, forKey: AppPreferenceKey.findRegex.rawValue)
         findOptions.send(saved)
     }
 
@@ -110,11 +109,11 @@ final class EditorPreferences {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         findOptions = CurrentValueSubject(EditorSearchOptions(
-            matchCase: defaults.bool(forKey: "findMatchCase"),
-            wholeWord: defaults.bool(forKey: "findWholeWord"),
-            regex: defaults.bool(forKey: "findRegex")))
+            matchCase: defaults.bool(forKey: AppPreferenceKey.findMatchCase.rawValue),
+            wholeWord: defaults.bool(forKey: AppPreferenceKey.findWholeWord.rawValue),
+            regex: defaults.bool(forKey: AppPreferenceKey.findRegex.rawValue)))
         var restored = EditorOptions()
-        if let data = defaults.data(forKey: Self.key) {
+        if let data = defaults.data(forKey: AppPreferenceKey.editorOptions.rawValue) {
             do {
                 restored = try PropertyListDecoder().decode(EditorOptions.self, from: data)
             } catch {
@@ -131,7 +130,7 @@ final class EditorPreferences {
         guard documentOptions != options else { return }
         documentOptions = options
         do {
-            defaults.set(try PropertyListEncoder().encode(options), forKey: Self.key)
+            defaults.set(try PropertyListEncoder().encode(options), forKey: AppPreferenceKey.editorOptions.rawValue)
         } catch {
             NSLog("Couldn’t save editor settings: %@", error.localizedDescription)
         }

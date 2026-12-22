@@ -54,25 +54,39 @@ final class Preferences: ObservableObject {
     @AppStorage var disableAnimations: Bool
     @AppStorage var duration: Double
 
-    init(wheelStartDefaults: UserDefaults? = nil) {
-        _accent = AppStorage(wrappedValue: Defaults.accent, "appAccent", store: wheelStartDefaults)
-        _theme = AppStorage(wrappedValue: Defaults.theme, "appTheme", store: wheelStartDefaults)
-        _startHidden = AppStorage(wrappedValue: Defaults.startHidden, "startHidden", store: wheelStartDefaults)
+    init(defaults: UserDefaults? = nil) {
+        _accent = AppStorage(
+            wrappedValue: Defaults.accent, AppPreferenceKey.appAccent.rawValue, store: defaults)
+        _theme = AppStorage(
+            wrappedValue: Defaults.theme, AppPreferenceKey.appTheme.rawValue, store: defaults)
+        _startHidden = AppStorage(
+            wrappedValue: Defaults.startHidden, AppPreferenceKey.startHidden.rawValue, store: defaults)
         _returnAfterSettings = AppStorage(
-            wrappedValue: Defaults.returnAfterSettings, "returnAfterSettings", store: wheelStartDefaults)
+            wrappedValue: Defaults.returnAfterSettings, AppPreferenceKey.returnAfterSettings.rawValue, store: defaults)
         _wheelStartScreen = AppStorage(
-            wrappedValue: Defaults.wheelStartScreen, "wheelStartScreen", store: wheelStartDefaults)
-        _wheelPosition = AppStorage(wrappedValue: Defaults.wheelPosition, "wheelPosition", store: wheelStartDefaults)
-        _size = AppStorage(wrappedValue: Defaults.size, "wheelSize", store: wheelStartDefaults)
-        _glassDimming = AppStorage(wrappedValue: Defaults.glassDimming, "glassDimming", store: wheelStartDefaults)
-        _opacity = AppStorage(wrappedValue: Defaults.opacity, "selectionOpacity", store: wheelStartDefaults)
-        _highlightIntensity = AppStorage(wrappedValue: Defaults.highlightIntensity, "highlightIntensity", store: wheelStartDefaults)
-        _labels = AppStorage(wrappedValue: Defaults.labels, "showLabels", store: wheelStartDefaults)
-        _zoom = AppStorage(wrappedValue: Defaults.zoom, "zoomIcons", store: wheelStartDefaults)
-        _hapticFeedback = AppStorage(wrappedValue: Defaults.hapticFeedback, "wheelHapticFeedback", store: wheelStartDefaults)
-        _instantKeyboardFocus = AppStorage(wrappedValue: Defaults.instantKeyboardFocus, "instantKeyboardFocus", store: wheelStartDefaults)
-        _disableAnimations = AppStorage(wrappedValue: Defaults.disableAnimations, "disableAnimations", store: wheelStartDefaults)
-        _duration = AppStorage(wrappedValue: Defaults.duration, "animationDuration", store: wheelStartDefaults)
+            wrappedValue: Defaults.wheelStartScreen, AppPreferenceKey.wheelStartScreen.rawValue, store: defaults)
+        _wheelPosition = AppStorage(
+            wrappedValue: Defaults.wheelPosition, AppPreferenceKey.wheelPosition.rawValue, store: defaults)
+        _size = AppStorage(
+            wrappedValue: Defaults.size, AppPreferenceKey.wheelSize.rawValue, store: defaults)
+        _glassDimming = AppStorage(
+            wrappedValue: Defaults.glassDimming, AppPreferenceKey.glassDimming.rawValue, store: defaults)
+        _opacity = AppStorage(
+            wrappedValue: Defaults.opacity, AppPreferenceKey.selectionOpacity.rawValue, store: defaults)
+        _highlightIntensity = AppStorage(
+            wrappedValue: Defaults.highlightIntensity, AppPreferenceKey.highlightIntensity.rawValue, store: defaults)
+        _labels = AppStorage(
+            wrappedValue: Defaults.labels, AppPreferenceKey.showLabels.rawValue, store: defaults)
+        _zoom = AppStorage(
+            wrappedValue: Defaults.zoom, AppPreferenceKey.zoomIcons.rawValue, store: defaults)
+        _hapticFeedback = AppStorage(
+            wrappedValue: Defaults.hapticFeedback, AppPreferenceKey.wheelHapticFeedback.rawValue, store: defaults)
+        _instantKeyboardFocus = AppStorage(
+            wrappedValue: Defaults.instantKeyboardFocus, AppPreferenceKey.instantKeyboardFocus.rawValue, store: defaults)
+        _disableAnimations = AppStorage(
+            wrappedValue: Defaults.disableAnimations, AppPreferenceKey.disableAnimations.rawValue, store: defaults)
+        _duration = AppStorage(
+            wrappedValue: Defaults.duration, AppPreferenceKey.animationDuration.rawValue, store: defaults)
     }
 
     func resetAppearance() {

@@ -10,16 +10,11 @@ enum LegacyPreferences {
     static func migrate(in defaults: UserDefaults = .standard, from domain: String = bundleID) {
         guard !defaults.bool(forKey: migrated) else { return }
         // Import user choices only. Old builds also recorded onboarding during development.
-        let keys: Set<String> = [
-            ShortcutStore.storageKey, "appAccent", "appTheme", "startHidden", "returnAfterSettings",
-            "wheelStartScreen", "wheelPosition", "wheelSize", "glassDimming", "selectionOpacity",
-            "showLabels", "zoomIcons", "wheelHapticFeedback", "animationDuration", "editorOptions",
-            "SUEnableAutomaticChecks", "SUAutomaticallyUpdate",
-        ]
+        let otherKeys: Set<String> = [ShortcutStore.storageKey, "SUEnableAutomaticChecks", "SUAutomaticallyUpdate"]
         for (key, value) in defaults.persistentDomain(forName: domain) ?? [:] {
-            guard keys.contains(key) || key.hasPrefix("scriptOrder."), defaults.object(forKey: key) == nil else {
-                continue
-            }
+            let allowed = AppPreferenceKey(rawValue: key)?.wasStoredInOrbit == true
+                || otherKeys.contains(key) || key.hasPrefix("scriptOrder.")
+            guard allowed, defaults.object(forKey: key) == nil else { continue }
             defaults.set(value, forKey: key)
         }
         defaults.set(true, forKey: migrated)

@@ -35,9 +35,9 @@ The bundle identifier is `frozenproductions.enso`. Debug and release builds shar
 
 | Owner | How to change it |
 | --- | --- |
-| [Preferences](../Sources/Enso/Preferences/Preferences.swift) | Keep the AppStorage key stable. Add the default and update `reset()` together. The injected `wheelStartDefaults` suite covers only properties initialized with that store. |
+| [Preferences](../Sources/Enso/Preferences/Preferences.swift) | Keep persisted names stable in [AppPreferenceKey](../Sources/Enso/Preferences/AppPreferenceKey.swift). Add the default and update the corresponding pane reset together. `Preferences(defaults:)` uses the supplied suite for every AppStorage property. |
 | [EditorPreferences](../Sources/Enso/Preferences/EditorPreferences.swift) | The `editorOptions` key holds a property-list encoded `EditorOptions`. Support missing fields when decoding older data. Follow the optional backing fields for wrapping and close-after-save. |
 | [ShortcutStore](../Sources/Enso/Shortcuts/ShortcutStore.swift) | The `orbitShortcut` key holds JSON-encoded shortcut data. Enso registers a replacement before unregistering the working shortcut. The default combination lives in [Shortcut.swift](../Sources/Enso/Shortcuts/Shortcut.swift). |
 | [LegacyPreferences](../Sources/Enso/Preferences/LegacyPreferences.swift) | The one-time import from `local.newui.Orbit` copies allowed keys and script orders only when absent. Onboarding is excluded. |
 
-Adding a key to the legacy allowlist won’t migrate users who already have `didMigrateOrbitPreferences` set. Test both a fresh domain and an existing one in [Preferences tests](../Tests/EnsoTests/Preferences/). For editor changes, decode an older payload and verify unrelated choices survive.
+The bundle ID changed from `local.newui.Orbit` to `frozenproductions.enso` in Enso 1.4. Highlight intensity, instant keyboard focus, the animation toggle, and saved Find flags were added later. Classify new settings in `AppPreferenceKey.wasStoredInOrbit` using that historical schema. Adding a key to the legacy allowlist won’t migrate users who already have `didMigrateOrbitPreferences` set. Test both a fresh domain and an existing one in [Preferences tests](../Tests/EnsoTests/Preferences/). For editor changes, decode an older payload and verify unrelated choices survive.
