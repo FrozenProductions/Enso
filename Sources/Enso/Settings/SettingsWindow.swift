@@ -14,16 +14,24 @@ final class SettingsStyledWindow: EnsoWindow {
 @MainActor
 final class SettingsWindow: NSObject, NSWindowDelegate {
     let window: EnsoWindow
-    private weak var wheel: WheelPanel?
-    private let preferences: Preferences
+    private let environment: AppEnvironment
+    private var onClose: ((NSWindow) -> Void)?
 
-    init(preferences: Preferences = .shared) {
-        self.preferences = preferences
+    init(environment: AppEnvironment = .live, login: LoginItem = LoginItem()) {
+        self.environment = environment
+        let actions = SettingsActions(
+            preferences: environment.preferences, editor: environment.editorPreferences,
+            shortcuts: environment.shortcuts, disableLogin: {
+                login.setEnabled(false)
+                return login.errorMessage
+            }, resetUpdates: environment.updater.reset)
         let window = SettingsStyledWindow(
             contentRect: NSRect(origin: .zero, size: WindowMetrics.settingsSize),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false
         )
-        window.host(SettingsView(preferences: preferences), title: "Enso Settings")
+        window.preferences = environment.preferences
+        let view = SettingsView(login: login, actions: actions, library: environment.library, updater: environment.updater)
+        window.host(view.environmentObject(environment.preferences), title: "Enso Settings")
         window.contentMinSize = WindowMetrics.settingsMinimum
         window.setContentSize(WindowMetrics.settingsSize)
         window.isReleasedWhenClosed = false
@@ -35,10 +43,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         window.delegate = self
     }
 
-    /// Remembers which wheel to restore on close if the user enabled that behavior.
-    /// Menu presentations pass `nil` to clear any previous return destination.
-    func present(from wheel: WheelPanel? = nil) {
-        self.wheel = wheel
+    func present(onClose: ((NSWindow) -> Void)? = nil) {
+        self.onClose = onClose
         window.prepareForPresentation()
         if !window.isOnActiveSpace { window.orderOut(nil) }
         if window.screen == nil { window.center() }
@@ -46,13 +52,17 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         if !NSApp.isActive { window.orderFrontRegardless() }
-        wheel?.dismiss()
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        environment.shortcuts.stopRecording()
     }
 
     func windowWillClose(_ notification: Notification) {
-        EditorPreferences.shared.flush()
-        defer { wheel = nil }
-        guard preferences.returnAfterSettings, let wheel else { return }
-        wheel.returnAfterClosing(window)
+        environment.editorPreferences.flush()
+        environment.shortcuts.stopRecording()
+        let completion = onClose
+        onClose = nil
+        completion?(window)
     }
 }

@@ -6,13 +6,12 @@ import SwiftUI
 @MainActor
 final class EditorWindow: NSObject, NSWindowDelegate {
     private let wheel: WheelPanel
-    private let window: ScriptWindow
-    private var returnsToWheel = false
+    let window: ScriptWindow
     let workspace: ScriptWorkspace
     private let backdrop = NSHostingView(rootView: EnsoGlass(shape: RoundedRectangle(cornerRadius: 16)))
 
     init(wheel: WheelPanel) {
-        workspace = ScriptWorkspace()
+        workspace = ScriptWorkspace(environment: wheel.environment)
         self.wheel = wheel
         let size = WindowMetrics.editorSize
         window = ScriptWindow(
@@ -21,6 +20,8 @@ final class EditorWindow: NSObject, NSWindowDelegate {
             backing: .buffered, defer: false)
         super.init()
         window.delegate = self
+        window.preferences = wheel.environment.preferences
+        window.sendScript = wheel.environment.executor.execute
         window.workspace = workspace
         window.animationBehavior = .none
         window.title = ScriptName.untitled + ScriptName.suffix
@@ -41,7 +42,8 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         backdrop.autoresizingMask = [.width, .height]
         backdrop.isHidden = true
         container.addSubview(backdrop)
-        let card = NSHostingView(rootView: EditorCard(workspace: workspace))
+        let card = NSHostingView(rootView: EditorCard(workspace: workspace)
+            .environmentObject(wheel.environment.preferences))
         card.safeAreaRegions = []
         card.sizingOptions = []
         card.frame = container.bounds
@@ -61,28 +63,31 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         guard workspace.naming == nil else { return }
         do {
             let file = url.map { ScriptFile(url: $0, modified: .distantPast) }
-            let source = url.map { ScriptStore(directory: $0.deletingLastPathComponent()) }
+            let source = url.map {
+                ScriptStore(directory: $0.deletingLastPathComponent(), orderDefaults: wheel.environment.defaults)
+            }
             guard try await workspace.openDocument(file, from: source, confirm: workspace.resolveChanges) else {
                 if workspace.naming != nil { focusEditor() }
                 return
             }
             focusEditor()
         } catch {
-            NSAlert(error: error).runModal()
+            await workspace.prompts.report(error, window)
         }
     }
 
-    func present(_ file: ScriptFile? = nil, onFailure: ((Error) -> Void)? = nil) async {
+    func present(_ file: ScriptFile? = nil, onFailure: (() -> Void)? = nil) async {
+        let target = wheel.scriptReturn
         guard await workspace.open(file, onFailure: onFailure) else {
             if workspace.naming != nil { focusEditor() }
             return
         }
-        returnsToWheel = true
+        wheel.presentation.state.editorTarget = target
         if window.isVisible || window.isMiniaturized {
             focusEditor()
             return
         }
-        transition(opening: true)
+        wheel.presentation.transition(self, wheel: wheel)
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -100,48 +105,14 @@ final class EditorWindow: NSObject, NSWindowDelegate {
 
     private func prepareToClose() {
         workspace.didClose()
-        if returnsToWheel { transition(opening: false) }
-        returnsToWheel = false
-    }
-
-    private func transition(opening: Bool) {
-        let duration = WheelEntrance(
-            milliseconds: Preferences.shared.duration,
-            reduceMotion: Preferences.shared.disableAnimations || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        ).duration
-        let animated = duration > 0 && !window.isMiniaturized && (!opening || !window.isVisible)
-        wheel.isMorphing = true
-        if opening && animated {
-            // Request activation in the original click event. Keep the real window
-            // behind the morph until its final frame.
-            window.alphaValue = 0
-            activateEditor()
-        } else if !opening {
-            wheel.restoreScripts()
-        }
-        guard animated else {
-            if opening {
-                wheel.isMorphing = false
-                focusEditor()
-            } else {
-                DispatchQueue.main.async { [wheel] in wheel.finishReturn() }
-            }
-            return
-        }
-        backdrop.isHidden = true
-        let morph = EditorMorph(wheel: wheel, editor: window, opening: opening, duration: duration)
-        morph.run { [self] in
-            if opening {
-                focusEditor()
-                wheel.alphaValue = 1
-                wheel.isMorphing = false
-            } else {
-                wheel.finishReturn()
-            }
+        if let target = wheel.presentation.state.takeEditorTarget() {
+            wheel.presentation.transition(self, wheel: wheel, returning: target)
         }
     }
 
-    private func activateEditor() {
+    func hideBackdrop() { backdrop.isHidden = true }
+
+    func activateEditor() {
         window.prepareForPresentation()
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -149,9 +120,9 @@ final class EditorWindow: NSObject, NSWindowDelegate {
     }
 
     func closeAfterTrash(_ url: URL) {
-        guard workspace.matches(url) else { return }
+        guard workspace.matches(url), workspace.canCloseImmediately else { return }
         workspace.didClose()
-        returnsToWheel = false
+        wheel.presentation.state.editorTarget = nil
         window.close()
     }
 
@@ -159,11 +130,7 @@ final class EditorWindow: NSObject, NSWindowDelegate {
         backdrop.isHidden = false
         window.alphaValue = 1
         activateEditor()
-        if wheel.isMorphing {
-            wheel.orderOut(nil)
-        } else {
-            wheel.dismiss()
-        }
+        wheel.presentation.focusEditor(from: wheel)
         workspace.focus()
     }
 

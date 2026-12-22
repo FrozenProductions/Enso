@@ -42,7 +42,7 @@ struct ChangelogRelease: Decodable, Identifiable {
 struct ChangelogView: View {
     @Binding var isPresented: Bool
     @Environment(\.colorScheme) private var colorScheme
-    @ObservedObject private var preferences = Preferences.shared
+    @ObservedObject var preferences: Preferences
     private let installedVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
     @State private var releases: [ChangelogRelease] = []
     @State private var page = 1

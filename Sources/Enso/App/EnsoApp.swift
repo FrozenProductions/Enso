@@ -8,6 +8,7 @@ enum EnsoApp {
 
     static func main() {
         let app = NSApplication.shared
+        LegacyPreferences.migrate()
         app.delegate = delegate
         AppMenu(delegate: delegate).install(on: app)
         app.run()

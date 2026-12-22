@@ -1,27 +1,23 @@
 import AppKit
-import UniformTypeIdentifiers
 
 /// Routes menu commands and global shortcuts between the tour, wheel and
 /// regular windows. The app keeps listening after the last window closes.
 @MainActor
 final class EnsoDelegate: NSObject, NSApplicationDelegate {
-    private lazy var panel = WheelPanel()
-    private var editorWindow: EditorWindow?
-    private lazy var settingsWindow = SettingsWindow()
-    private var welcome: WelcomeWindow?
+    private let environment: AppEnvironment
     private var activation = ShortcutActivation()
+    private lazy var windows = WindowCoordinator(environment: environment) { [weak self] in self?.select($0) }
+    private var panel: WheelPanel { windows.panel }
+    private var shortcuts: ShortcutStore { environment.shortcuts }
 
-    private let shortcuts: ShortcutStore
-
-    init(shortcuts: ShortcutStore = .shared) {
-        self.shortcuts = shortcuts
+    init(environment: AppEnvironment = .live) {
+        self.environment = environment
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        LegacyPreferences.migrate()
-        NSApp.appearance = Preferences.shared.theme.appearance
+        NSApp.appearance = environment.preferences.theme.appearance
         NSApp.setActivationPolicy(.accessory)
-        AppUpdater.shared.start()
+        environment.updater.start()
         Task { await finishLaunch() }
     }
 
@@ -39,23 +35,16 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        var needsWelcome = WelcomeWindow.needsWelcome()
+        var needsWelcome = WelcomeWindow.needsWelcome(in: environment.defaults)
         #if DEBUG
         if CommandLine.arguments.contains("--force-onboarding") { needsWelcome = true }
         #endif
-        startShortcuts(needsWelcome: needsWelcome) { shortcut in
-            let alert = NSAlert()
-            alert.messageText = "Enso couldn’t register " + shortcut.label
-            alert.informativeText = "Quit any older copy of Enso and retry, or choose another shortcut in Settings."
-            alert.addButton(withTitle: "Retry")
-            alert.addButton(withTitle: "Continue")
-            return alert.runModal() == .alertFirstButtonReturn
-        }
+        startShortcuts(needsWelcome: needsWelcome, shouldRetry: environment.prompts.retryShortcut)
         if needsWelcome {
             showWelcome(nil)
             return
         }
-        if !Preferences.shared.startHidden, !panel.isVisible { show() }
+        if !environment.preferences.startHidden, !panel.isVisible { windows.showWheel() }
     }
 
     func startShortcuts(needsWelcome: Bool, shouldRetry: (Shortcut) -> Bool) {
@@ -67,7 +56,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if EnsoWindow.hasOpenWindows { return true }
-        show()
+        windows.showWheel()
         return false
     }
 
@@ -77,79 +66,28 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        panel.orderOut(nil)
-        let workspaces = [welcome?.tour.workspace, editorWindow?.workspace].compactMap { $0 }
-        if workspaces.allSatisfy(\.canCloseImmediately) { return .terminateNow }
-        Task {
-            for workspace in workspaces {
-                guard await workspace.confirmChanges() else {
-                    sender.reply(toApplicationShouldTerminate: false)
-                    return
-                }
-            }
-            sender.reply(toApplicationShouldTerminate: true)
-        }
-        return .terminateLater
+        windows.requestQuit { sender.reply(toApplicationShouldTerminate: $0) }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        EditorPreferences.shared.flush()
+        environment.editorPreferences.flush()
         shortcuts.shutdown()
     }
 
-    private func show() {
-        guard !panel.isMorphing, !panel.isPinned else { return }
-        panel.present { [weak self] option in self?.select(option) }
-    }
-
-    @objc func showSettings(_ sender: Any?) {
-        settingsWindow.present()
-    }
-
-    @objc func newScript(_ sender: Any?) {
-        guard !panel.isMorphing else { return }
-        Task { await editor.presentFromMenu() }
-    }
-
-    @objc func openScript(_ sender: Any?) {
-        guard !panel.isMorphing else { return }
-        let picker = NSOpenPanel()
-        picker.directoryURL = ScriptLibrary.shared.directory
-        picker.allowedContentTypes = [UTType(filenameExtension: "luau") ?? .plainText]
-        picker.canChooseDirectories = false
-        picker.resolvesAliases = true
-        guard picker.runModal() == .OK, let url = picker.url else { return }
-        Task { await editor.presentFromMenu(url) }
-    }
-
-    @objc func showWelcome(_ sender: Any?) {
-        if panel.isOpen { panel.dismiss() }
-        if welcome == nil {
-            welcome = WelcomeWindow { [weak self] exit in
-                guard let self, let window = welcome?.window else { return }
-                welcome = nil
-                if exit == .wheel {
-                    panel.returnAfterClosing(window) { [weak self] option in self?.select(option) }
-                }
-            }
-        }
-        welcome?.present()
-    }
+    @objc func showSettings(_ sender: Any?) { windows.showSettings(fromWheel: false) }
+    @objc func newScript(_ sender: Any?) { Task { await windows.openFromMenu(chooseFile: false) } }
+    @objc func openScript(_ sender: Any?) { Task { await windows.openFromMenu(chooseFile: true) } }
+    @objc func showWelcome(_ sender: Any?) { windows.showWelcome() }
 
     @objc func showGuide(_ sender: Any?) {
         guard let url = URL(string: "https://github.com/FrozenProductions/Enso#readme") else { return }
         NSWorkspace.shared.open(url)
     }
 
-    private func settings() {
-        // Transfer focus directly from the wheel before it can return to the underlying app.
-        settingsWindow.present(from: panel)
-    }
-
     private func select(_ option: WheelOption) {
         switch option {
         case .settings:
-            settings()
+            windows.showSettings(fromWheel: true)
         case .roblox:
             panel.dismiss()
             Task { await openRoblox() }
@@ -158,7 +96,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
         case .viewScripts:
             panel.showScripts()
         case .createScript:
-            showEditor()
+            windows.openFromWheel(nil)
         case .scriptAction(let action, let file):
             perform(action, on: file)
         case .scripts, .file, .back, .previous, .next:
@@ -166,94 +104,50 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private var editor: EditorWindow {
-        if let editorWindow { return editorWindow }
-        let controller = EditorWindow(wheel: panel)
-        editorWindow = controller
-        return controller
-    }
-
-    private func showEditor(_ file: ScriptFile? = nil) {
-        panel.performScriptAction { [self] in
-            await editor.present(file) { [panel] error in
-                if let file { panel.refreshScripts(after: file) }
-                NSAlert(error: error).runModal()
-            }
-        }
-    }
-
     private func perform(_ action: ScriptAction, on file: ScriptFile) {
         switch action {
         case .open:
-            showEditor(file)
+            windows.openFromWheel(file)
         case .execute:
             panel.performScriptAction { [self] in
                 do {
-                    let script = try await ScriptLibrary.shared.read(file)
-                    try await Executor.shared.execute(script)
+                    let script = try await environment.library.read(file)
+                    try await environment.executor.execute(script)
                     panel.dismiss()
                 } catch {
                     panel.refreshScripts(after: file)
-                    let alert = NSAlert()
-                    alert.messageText = "Couldn’t send " + file.url.lastPathComponent
-                    alert.informativeText = error.localizedDescription
-                    alert.runModal()
+                    environment.prompts.failure("Couldn’t send " + file.url.lastPathComponent, error.localizedDescription)
                 }
             }
         case .trash:
-            guard !returnToDirtyEditor(for: file), ScriptDialogs.confirmTrash(file),
-                  !returnToDirtyEditor(for: file) else { return }
-            panel.performScriptAction { [self] in
-                let workspace = editorWindow?.workspace
-                let editing = workspace?.matches(file.url) == true
-                guard !returnToDirtyEditor(for: file) else { return }
-                if editing { workspace?.editor.isEditable = false }
-                defer { if editing { workspace?.editor.isEditable = true } }
-                do {
-                    try await ScriptLibrary.shared.trash(file)
-                    editorWindow?.closeAfterTrash(file.url)
-                    panel.didTrash(file)
-                } catch {
-                    panel.refreshScripts(after: file)
-                    NSAlert(error: error).runModal()
-                }
-            }
+            panel.performScriptAction { [self] in await windows.trash(file) }
         }
-    }
-
-    private func returnToDirtyEditor(for file: ScriptFile) -> Bool {
-        guard let editorWindow, editorWindow.workspace.blocksTrash(of: file.url) else { return false }
-        if ScriptDialogs.offerEditor(file) { editorWindow.focusEditor() }
-        return true
     }
 
     private func openRoblox() async {
         let workspace = NSWorkspace.shared
-        let alert = NSAlert()
-        alert.messageText = "Couldn’t open Roblox"
+        let title = "Couldn’t open Roblox"
         guard let url = workspace.urlForApplication(withBundleIdentifier: "com.roblox.RobloxPlayer") else {
-            alert.informativeText = "Install the Roblox app and try again."
-            alert.runModal()
+            environment.prompts.failure(title, "Install the Roblox app and try again.")
             return
         }
         do {
             try await workspace.openApplication(at: url, configuration: .init())
         } catch {
-            alert.informativeText = error.localizedDescription
-            alert.runModal()
+            environment.prompts.failure(title, error.localizedDescription)
         }
     }
 
     private func handleShortcut(pressed: Bool) {
-        let blocked = panel.blocksShortcut || NSApp.modalWindow != nil
+        let blocked = windows.confirmingQuit || panel.blocksShortcut || NSApp.modalWindow != nil
         switch activation.handle(pressed: pressed, recording: shortcuts.recording, blocked: blocked) {
         case .toggle:
-            if let welcome, welcome.window.isKeyWindow {
+            if let welcome = windows.welcome, welcome.window.isKeyWindow {
                 welcome.tour.handleShortcut()
             } else if panel.isOpen {
                 panel.dismiss()
             } else {
-                show()
+                windows.showWheel()
             }
         case .stopRecording:
             shortcuts.stopRecording()

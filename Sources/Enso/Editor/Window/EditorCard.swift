@@ -5,7 +5,7 @@ struct EditorCard: View {
     static let inset: CGFloat = 10
     static let headerHeight: CGFloat = 32
     let workspace: ScriptWorkspace
-    @ObservedObject private var general = Preferences.shared
+    @EnvironmentObject private var general: Preferences
     @State private var notchFrame = CGRect.zero
 
     private var cardShape: AnyShape {

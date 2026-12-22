@@ -7,8 +7,10 @@ import Luminare
 class EnsoWindow: LuminareStyledWindow {
     private static let openWindows = NSHashTable<EnsoWindow>.weakObjects()
 
+    var preferences: Preferences?
+
     override var animationBehavior: NSWindow.AnimationBehavior {
-        get { Preferences.shared.disableAnimations ? .none : super.animationBehavior }
+        get { preferences?.disableAnimations == true ? .none : super.animationBehavior }
         set { super.animationBehavior = newValue }
     }
 

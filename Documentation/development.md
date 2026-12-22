@@ -44,6 +44,12 @@ To check Carbon event routing in a logged-in macOS session, run the opt-in test 
 ENSO_TEST_CARBON=1 swift test --no-parallel --filter carbonRoutesHotKeyEventsToTheirOwner
 ```
 
+The window handoff tests bring real windows to the front and temporarily change the test app’s activation policy. Run these in an interactive macOS session. They use temporary scripts and scripted save decisions.
+
+```sh
+ENSO_TEST_WINDOWS=1 swift test --no-parallel --filter WindowHandoffTests
+```
+
 ### Writing tests
 
 Use Swift Testing with `@testable import Enso`. Follow the [source map](architecture.md#source-map) to the closest existing test. Use `@MainActor` when exercising AppKit or main-actor state.

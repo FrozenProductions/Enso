@@ -4,15 +4,12 @@ import Sparkle
 
 @MainActor
 final class AppUpdater: ObservableObject {
-    static let shared = AppUpdater()
 
     @Published private(set) var canCheck = false
     @Published private(set) var checksAutomatically = false
     @Published private(set) var installsAutomatically = false
 
     private var controller: SPUStandardUpdaterController?
-
-    private init() {}
 
     func start() {
         #if !DEBUG

@@ -2,7 +2,8 @@ import SwiftUI
 
 struct WheelView: View {
     private let innerRadius = WheelMetrics.innerRadius
-    @ObservedObject private var preferences = Preferences.shared
+    @EnvironmentObject private var preferences: Preferences
+    var executor: Executor?
     var navigation = WheelNavigation()
     var diameter = WheelMetrics.diameter
     private var ratio: CGFloat { diameter / WheelMetrics.diameter }
@@ -75,8 +76,7 @@ struct WheelView: View {
                     }
                 }
                 .allowsHitTesting(false)
-            if previewOption == nil && onActivate != nil && tooltip == nil && screenTitle == nil {
-                let executor = Executor.shared
+            if let executor, tooltip == nil, screenTitle == nil {
                 Image(systemName: executor.isAttached ? "link.circle.fill" : "link.badge.plus")
                     .font(.system(size: 17 * ratio, weight: .semibold))
                     .foregroundStyle(executor.isAttached ? Color.green : Color.secondary)
@@ -104,8 +104,8 @@ struct WheelView: View {
         // Keep hover coordinates and AppKit click targets stable throughout the animation.
         .contentShape(Rectangle())
         .task(id: navigation.isPresented) {
-            guard previewOption == nil, onActivate != nil, navigation.isPresented else { return }
-            do { try await Executor.shared.monitor() }
+            guard let executor, navigation.isPresented else { return }
+            do { try await executor.monitor() }
             catch is CancellationError { return }
             catch { NSLog("Executor monitoring stopped: %@", error.localizedDescription) }
         }

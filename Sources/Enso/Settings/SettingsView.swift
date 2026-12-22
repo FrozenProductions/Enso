@@ -48,12 +48,15 @@ struct SettingsView: View {
     }
 
     @Environment(\.colorScheme) private var colorScheme
-    @StateObject private var login = LoginItem()
+    @ObservedObject var login: LoginItem
+    let actions: SettingsActions
+    let library: ScriptLibrary
+    let updater: AppUpdater
     @State private var resetFailure: String?
     @State private var pane = Pane.general
     @Environment(\.luminareTitleBarHeight) private var titleBarHeight
-    @ObservedObject var preferences: Preferences
-    @ObservedObject private var shortcuts = ShortcutStore.shared
+    @EnvironmentObject private var preferences: Preferences
+    private var shortcuts: ShortcutStore { actions.shortcuts }
 
     var body: some View {
         LuminareView {
@@ -86,10 +89,6 @@ struct SettingsView: View {
         } message: {
             Text(resetFailure ?? "")
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
-            shortcuts.stopRecording()
-        }
-        .onDisappear { shortcuts.stopRecording() }
     }
 
     private var detail: some View {
@@ -105,15 +104,7 @@ struct SettingsView: View {
             switch pane {
             case .general:
                 GeneralSettingsView(preferences: preferences) {
-                    preferences.resetGeneral()
-                    preferences.resetAppearance()
-                    preferences.resetStartup()
-                    shortcuts.apply(.standard)
-                    login.setEnabled(false)
-                    EditorPreferences.shared.reset()
-                    AppUpdater.shared.reset()
-                    let errors = [shortcuts.message, login.errorMessage].compactMap { $0 }
-                    if !errors.isEmpty { resetFailure = errors.joined(separator: "\n") }
+                    resetFailure = actions.resetAll()
                 }
             case .appearance:
                 AppearanceSettingsView(preferences: preferences)
@@ -121,9 +112,9 @@ struct SettingsView: View {
                 ShortcutStartupSettingsView(preferences: preferences, shortcuts: shortcuts, login: login)
                     .onDisappear { shortcuts.stopRecording() }
             case .editor:
-                EditorSettingsView()
+                EditorSettingsView(preferences: actions.editor)
             case .about:
-                AboutView()
+                AboutView(updater: updater, library: library)
             }
         }
     }

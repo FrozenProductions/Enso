@@ -5,7 +5,7 @@ import SwiftUI
 @propertyWrapper
 struct EnsoReduceMotion: DynamicProperty {
     @Environment(\.accessibilityReduceMotion) private var system
-    @ObservedObject private var preferences = Preferences.shared
+    @EnvironmentObject private var preferences: Preferences
 
     var wrappedValue: Bool { system || preferences.disableAnimations }
 }

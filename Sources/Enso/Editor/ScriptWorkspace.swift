@@ -11,10 +11,11 @@ final class ScriptWorkspace {
     let editor = LuauTextView(frame: .zero)
     let search: EditorSearch
     let goToLine: GoToLine
+    let prompts: UserPrompts
     private let library: ScriptLibrary
     private var store: ScriptLibrary
     private(set) var isBusy = false
-    private var editRevision = 0
+    private(set) var editRevision = 0
     let preferences: EditorPreferences
     var notice: EditorNotice?
     weak var window: NSWindow?
@@ -34,9 +35,11 @@ final class ScriptWorkspace {
     var nameError: String?
     var canSave: Bool { hasUnsavedChanges || url == nil }
 
-    init(store: ScriptStore? = nil, preferences: EditorPreferences = .shared) {
+    init(store: ScriptStore? = nil, preferences: EditorPreferences? = nil, environment: AppEnvironment = .live) {
+        let preferences = preferences ?? environment.editorPreferences
         self.preferences = preferences
-        library = store.map(ScriptLibrary.init) ?? .shared
+        prompts = environment.prompts
+        library = store.map(ScriptLibrary.init) ?? environment.library
         self.store = library
         search = EditorSearch(editor: editor, preferences: preferences)
         goToLine = GoToLine(editor: editor)
@@ -49,11 +52,12 @@ final class ScriptWorkspace {
         }
     }
 
-    func open(_ file: ScriptFile? = nil, draft: String = "", onFailure: ((Error) -> Void)? = nil) async -> Bool {
+    func open(_ file: ScriptFile? = nil, draft: String = "", onFailure: (() -> Void)? = nil) async -> Bool {
         do {
             return try await openDocument(file, draft: draft, confirm: resolveChanges)
         } catch {
-            if let onFailure { onFailure(error) } else { report(error) }
+            onFailure?()
+            await prompts.report(error, window)
             return false
         }
     }
@@ -221,12 +225,13 @@ final class ScriptWorkspace {
             isBusy = false
             finishSave()
         } catch {
-            isBusy = false
             if url == nil {
+                isBusy = false
                 beginNaming(.save)
                 nameError = error.localizedDescription
             } else {
-                report(error)
+                await prompts.report(error, window)
+                isBusy = false
                 beginNaming(.copy)
             }
         }
@@ -300,24 +305,21 @@ final class ScriptWorkspace {
 
     func resolveChanges() async -> Bool {
         guard hasUnsavedChanges else { return true }
-        let alert = NSAlert()
-        alert.messageText = "Save changes to “\(name).luau”?"
-        alert.informativeText = "Your changes will be lost if you don’t save them."
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
-        alert.addButton(withTitle: "Don’t Save")
-        switch alert.runModal() {
-        case .alertFirstButtonReturn:
+        let revision = editRevision
+        let decision = await prompts.changes(name, window)
+        guard revision == editRevision else { return false }
+        switch decision {
+        case .save:
             do {
                 try await saveEdits()
                 return !hasUnsavedChanges
             } catch {
-                report(error)
+                await prompts.report(error, window)
                 beginNaming(.copy)
                 return false
             }
-        case .alertThirdButtonReturn: return true
-        default: return false
+        case .discard: return true
+        case .cancel: return false
         }
     }
 
@@ -328,9 +330,5 @@ final class ScriptWorkspace {
         hasUnsavedChanges = false
         naming = nil
         window?.isDocumentEdited = false
-    }
-
-    private func report(_ error: Error) {
-        NSAlert(error: error).runModal()
     }
 }

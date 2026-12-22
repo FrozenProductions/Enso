@@ -17,26 +17,17 @@ private struct LineBlock {
 }
 
 extension LuauTextView {
-    func handleLineCommand(_ event: NSEvent) -> Bool {
+    func handleLineCommand(_ command: EditorCommand) -> Bool {
         guard isEditable, !hasMarkedText() else { return false }
-        let flags = event.modifierFlags.intersection([.command, .shift, .control, .option])
-        if flags == .option {
-            switch event.specialKey {
-            case .upArrow: moveLines(up: true)
-            case .downArrow: moveLines(up: false)
-            default: return false
-            }
-            return true
-        }
-        let key = event.charactersIgnoringModifiers?.lowercased()
-        switch (flags, key) {
-        case (.command, "/"): toggleLineComments()
-        case (.command, "l"):
+        switch command {
+        case .moveLine(let up): moveLines(up: up)
+        case .comment: toggleLineComments()
+        case .selectLine:
             let lines = (string as NSString).lineRange(for: selectedRange())
             setSelectedRange(lines)
             scrollRangeToVisible(lines)
-        case ([.command, .shift], "d"): duplicateLines()
-        case ([.command, .shift], "k"): deleteLines()
+        case .duplicate: duplicateLines()
+        case .delete: deleteLines()
         default: return false
         }
         return true

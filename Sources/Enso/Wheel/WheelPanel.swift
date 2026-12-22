@@ -6,15 +6,16 @@ final class WheelPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     var ringFrame: CGRect { frame.insetBy(dx: WheelMetrics.panelInset, dy: WheelMetrics.panelInset) }
-    var isMorphing = false
-
+    let environment: AppEnvironment
+    let presentation = WheelPresentation()
+    private var preferences: Preferences { environment.preferences }
+    var isMorphing: Bool { presentation.state.isMorphing }
     var isOpen: Bool { isVisible && !isDismissing }
-    private var isDismissing = false
-    private var pendingReturn: Task<Void, Never>?
-    private var motion: WheelEntrance {
+    private var isDismissing: Bool { presentation.state.phase == .dismissing }
+    var motion: WheelEntrance {
         WheelEntrance(
-            milliseconds: Preferences.shared.duration,
-            reduceMotion: Preferences.shared.disableAnimations || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+            milliseconds: preferences.duration,
+            reduceMotion: preferences.disableAnimations || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
     }
 
     private var navigation = WheelNavigation()
@@ -25,13 +26,16 @@ final class WheelPanel: NSPanel {
     var isPinned: Bool { handlingSelection || actionPending }
     private let library: ScriptLibrary
     private var refresh: Task<Void, Never>?
-    private var isClicking = false
-    var blocksShortcut: Bool { isMorphing || isPinned || isClicking }
+    private var input = WheelInputState.idle
+    var blocksShortcut: Bool { isMorphing || isPinned || input.isClicking }
     private var pageTurn: Task<Void, Never>?
-    private var pressedOption: WheelOption?
+    private let waitForPageTurn: () async throws -> Void
 
-    init(library: ScriptLibrary = .shared) {
-        self.library = library
+    init(environment: AppEnvironment = .live,
+         waitForPageTurn: @escaping () async throws -> Void = { try await Task.sleep(for: .milliseconds(500)) }) {
+        self.waitForPageTurn = waitForPageTurn
+        self.environment = environment
+        library = environment.library
         let side = WheelMetrics.panelSide(for: WheelMetrics.diameter)
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: side, height: side),
@@ -83,81 +87,57 @@ final class WheelPanel: NSPanel {
                 if startingAtLibrary, !library.hasLoaded, case .library = navigation.screen {
                     navigation.fallbackToHome()
                 }
-                NSAlert(error: error).runModal()
+                await self?.environment.prompts.report(error, nil)
             }
         }
     }
 
     func finishReturn() {
         alphaValue = 1
-        isMorphing = false
+        presentation.state.finishMorph()
         makeKeyAndOrderFront(nil)
         if let contentView { contentView.updateTrackingAreas() }
     }
 
-    /// Requests a return from Settings or the tour. A visible wheel keeps its page
-    /// and position. A fresh presentation starts at Home.
-    func returnAfterClosing(_ window: NSWindow, onSelect: ((WheelOption) -> Void)? = nil) {
-        if let onSelect { self.onSelect = onSelect }
-        pendingReturn?.cancel()
-        pendingReturn = Task { @MainActor [weak self, weak window] in
-            // Closing the last regular window makes AppKit deactivate asynchronously.
-            // Taking focus before that completes would immediately dismiss the wheel.
-            if NSApp.activationPolicy() == .accessory && NSApp.isActive {
-                for await _ in NotificationCenter.default.notifications(named: NSApplication.didResignActiveNotification) {
-                    break
-                }
-            }
-            guard !Task.isCancelled, let self else { return }
-            self.pendingReturn = nil
-            guard window?.isVisible != true else { return }
-            self.restoreHomeWheel()
-        }
-    }
-
-    private func restoreHomeWheel() {
-        guard let onSelect, !blocksShortcut else { return }
-        guard isVisible else {
-            present(startingAt: .home, onSelect: onSelect)
-            return
-        }
+    func resumeVisibleWheel() {
         // Losing focus to Settings may have started a collapse. Keep the existing page and position.
         if isDismissing {
-            isDismissing = false
+            presentation.state.endDismissal()
             ignoresMouseEvents = false
             withTransaction(Transaction(animation: nil)) { navigation.isPresented = true }
         }
         makeKeyAndOrderFront(nil)
     }
 
-    func restoreScripts() {
-        guard let onSelect else { return }
-        present(returning: true, onSelect: onSelect)
+    var scriptReturn: ScriptReturn {
+        ScriptReturn(screen: navigation.screen, showsFocus: navigation.showsFocus)
     }
 
-    /// Starts a wheel presentation. Set `returning` for an editor close to restore
-    /// Scripts or reload the previous library page. In that case, call `finishReturn()`
-    /// once the editor has relinquished focus.
+    func restoreScripts(_ target: ScriptReturn) {
+        guard let onSelect else { return }
+        present(restoring: target, onSelect: onSelect)
+    }
+
     func present(
-        returning: Bool = false, startingAt start: WheelStartScreen? = nil, onSelect: @escaping (WheelOption) -> Void
+        restoring target: ScriptReturn? = nil, startingAt start: WheelStartScreen? = nil,
+        onSelect: @escaping (WheelOption) -> Void
     ) {
-        pendingReturn?.cancel()
-        pendingReturn = nil
+        presentation.cancelReturn()
+        let returning = target != nil
         let pointer = NSEvent.mouseLocation
         guard
             let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) })
                 ?? NSScreen.main
         else { return }
-        let size = CGFloat(Preferences.shared.size)
+        let size = CGFloat(preferences.size)
         let side = WheelMetrics.panelSide(for: size)
         entranceLink?.invalidate()
         entranceLink = nil
-        isDismissing = false
+        presentation.state.endDismissal()
         ignoresMouseEvents = false
         endDrag(commit: false)
-        let previous = navigation
         refresh?.cancel()
-        let initial = returning ? WheelStartScreen.home : (start ?? Preferences.shared.wheelStartScreen)
+        let initial = returning ? WheelStartScreen.home : (start ?? preferences.wheelStartScreen)
         navigation = WheelNavigation()
         if initial == .scriptList {
             navigation.showScripts(library.files)
@@ -166,27 +146,23 @@ final class WheelPanel: NSPanel {
         let animate = !returning && motion.duration > 0
         navigation.isPresented = !animate
         alphaValue = 1
-        if returning {
+        if let target {
             navigation.select(.scripts) { _ in }
-            switch previous.screen {
-            case .library(let page): showScripts(page: page.index, returning: true)
-            case .scriptActions(let file, let page): showScripts(page: page, selected: file, returning: true)
-            default: break
-            }
-            navigation.showsFocus = previous.showsFocus
+            if let page = target.page { showScripts(page: page, selected: target.selected, returning: true) }
+            navigation.showsFocus = target.showsFocus
             if isMorphing { alphaValue = 0 }
         }
         self.onSelect = onSelect
-        isClicking = false
-        pressedOption = nil
-        let center = Preferences.shared.wheelPosition.center(screen: screen.frame, pointer: pointer, diameter: size)
+        input = .idle
+        let center = preferences.wheelPosition.center(screen: screen.frame, pointer: pointer, diameter: size)
         let host = WheelHostingView(
-            rootView: WheelView(navigation: navigation, diameter: size, onActivate: { [weak self] in
+            rootView: WheelView(executor: environment.executor, navigation: navigation, diameter: size, onActivate: { [weak self] in
                 self?.activate($0, showingFocus: true)
             }, onSectorCross: { [weak self] in
-                guard let self, self.isOpen, !self.isMorphing, Preferences.shared.hapticFeedback else { return }
+                guard let self, self.isOpen, !self.isMorphing, self.preferences.hapticFeedback else { return }
                 NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
             })
+            .environmentObject(preferences)
             .frame(width: side, height: side))
         host.sizingOptions = []
         contentView = host
@@ -223,13 +199,14 @@ final class WheelPanel: NSPanel {
             return
         }
         endDrag(commit: false)
-        isDismissing = true
+        presentation.state.beginDismissal()
+        let dismissal = presentation.state.dismissalID
         ignoresMouseEvents = true
         withAnimation(animation) {
             navigation.isPresented = false
-        } completion: { [weak self, navigation] in
-            // A new presentation replaces navigation before this animation can finish.
-            guard let self, self.navigation === navigation, self.isDismissing else { return }
+        } completion: { [weak self] in
+            // A resumed wheel can start a second dismissal with the same navigation.
+            guard let self, self.isDismissing, self.presentation.state.dismissalID == dismissal else { return }
             self.orderOut(nil)
         }
     }
@@ -238,12 +215,12 @@ final class WheelPanel: NSPanel {
         refresh?.cancel()
         entranceLink?.invalidate()
         entranceLink = nil
-        isDismissing = true
-        isClicking = false
+        presentation.state.beginDismissal()
+        input = .idle
         endDrag(commit: false)
         navigation.isPresented = false
         super.orderOut(sender)
-        isDismissing = false
+        presentation.state.endDismissal()
     }
 
     private func activate(_ option: WheelOption, showingFocus: Bool) {
@@ -275,9 +252,10 @@ final class WheelPanel: NSPanel {
         guard previous != navigation.reorder?.arrow else { return }
         pageTurn?.cancel()
         guard navigation.reorder?.arrow != nil else { return }
-        pageTurn = Task { [weak self] in
+        pageTurn = Task { [weak self, waitForPageTurn] in
             do {
-                try await Task.sleep(for: .milliseconds(500))
+                try await waitForPageTurn()
+                guard !Task.isCancelled else { return }
                 self?.navigation.turnDragPage()
             } catch { return } // Pointer left the arrow or the drag ended.
         }
@@ -290,44 +268,32 @@ final class WheelPanel: NSPanel {
         case .leftMouseDown:
             guard !isMorphing, !isPinned else { return }
             navigation.showsFocus = false
-            isClicking = true
-            pressedOption = navigation.layout.slice(at: offset, size: ringFrame.width)?.option
+            input = .pressed(navigation.layout.slice(at: offset, size: ringFrame.width)?.option)
         case .leftMouseDragged:
-            guard isClicking, case .file(let file) = pressedOption,
-                  navigation.reorder != nil || event.modifierFlags.contains(.command) else { return }
+            guard let file = input.dragSource(command: event.modifierFlags.contains(.command),
+                                              dragging: navigation.reorder != nil) else { return }
             drag(file, at: offset)
         case .leftMouseUp:
-            guard isClicking else { return }
-            isClicking = false
             let pointer = offset
-            if let file = navigation.reorder?.file {
-                pressedOption = nil
+            let hit = navigation.layout.slice(at: pointer, size: ringFrame.width)?.option
+            let inside = WheelGeometry.contains(distance: hypot(pointer.x, pointer.y), size: ringFrame.width)
+            switch input.release(over: hit, insideRing: inside, dragging: navigation.reorder?.file) {
+            case .activate(let option): activate(option, showingFocus: false)
+            case .drop(let file):
                 drag(file, at: pointer)
                 endDrag(commit: navigation.reorder?.canDrop == true)
-                return
-            }
-            let hit = navigation.layout.slice(at: pointer, size: ringFrame.width)?.option
-            let selected = hit == pressedOption ? hit : nil
-            pressedOption = nil
-            if let selected {
-                activate(selected, showingFocus: false)
-            } else if !WheelGeometry.contains(distance: hypot(pointer.x, pointer.y), size: ringFrame.width) {
-                dismiss()
+            case .dismiss: dismiss()
+            case .ignore: break
             }
         case .keyDown where !isPinned && !isMorphing:
-            if navigation.reorder != nil {
-                if event.keyCode == 53 { cancelOperation(nil) }
-                return
-            }
-            let modifiers = event.modifierFlags.intersection([.command, .control, .option])
-            if modifiers.isEmpty, event.keyCode == 48 {
-                navigation.stepFocus(backward: event.modifierFlags.contains(.shift))
-            } else if modifiers.isEmpty, [36, 76, 49].contains(event.keyCode), let focus = navigation.focus {
+            switch WheelKeyCommand.classify(event.keyCode, flags: event.modifierFlags, dragging: navigation.reorder != nil) {
+            case .step(let backward): navigation.stepFocus(backward: backward)
+            case .activate:
+                guard let focus = navigation.focus else { return super.sendEvent(event) }
                 activate(focus, showingFocus: true)
-            } else if modifiers.isEmpty, event.keyCode == 53 {
-                cancelOperation(nil)
-            } else {
-                super.sendEvent(event)
+            case .cancel, .cancelDrag: cancelOperation(nil)
+            case .consume: break
+            case nil: super.sendEvent(event)
             }
         default:
             super.sendEvent(event)
@@ -336,14 +302,13 @@ final class WheelPanel: NSPanel {
 
     override func resignKey() {
         super.resignKey()
-        if !isPinned && pendingReturn == nil { dismiss() }
+        if presentation.state.dismissOnResign(pinned: isPinned) { dismiss() }
     }
 
     override func cancelOperation(_ sender: Any?) {
         guard !isPinned, !isMorphing else { return }
         if navigation.reorder != nil {
-            isClicking = false
-            pressedOption = nil
+            input = .idle
             endDrag(commit: false)
         } else if case .scriptActions = navigation.screen {
             activate(.back, showingFocus: true)

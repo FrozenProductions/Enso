@@ -14,7 +14,6 @@ enum AppTheme: String, CaseIterable {
 
 @MainActor
 final class Preferences: ObservableObject {
-    static let shared = Preferences()
 
     private enum Defaults {
         static let theme = AppTheme.auto

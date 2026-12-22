@@ -3,7 +3,6 @@ import Foundation
 /// The wheel reads an immutable value while the next disk operation is in flight.
 @MainActor
 final class ScriptLibrary {
-    static let shared = ScriptLibrary(store: ScriptStore())
     private let store: ScriptStore
     private struct Snapshot: Sendable {
         var files: [ScriptFile] = []

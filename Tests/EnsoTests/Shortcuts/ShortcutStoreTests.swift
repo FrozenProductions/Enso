@@ -5,7 +5,7 @@ import Testing
 @testable import Enso
 
 @MainActor
-private final class TestRegistrar: ShortcutRegistrar {
+final class TestRegistrar: ShortcutRegistrar {
     enum Action: Equatable {
         case install, removeHandler, register(Shortcut), unregister(Shortcut), monitor, removeMonitor
     }
@@ -125,7 +125,7 @@ private final class TestRegistrar: ShortcutRegistrar {
         registrar.conflict = true
         let store = ShortcutStore(defaults: defaults, registrar: registrar)
         defer { store.shutdown() }
-        let delegate = EnsoDelegate(shortcuts: store)
+        let delegate = EnsoDelegate(environment: AppEnvironment(defaults: defaults, shortcuts: store))
         delegate.startShortcuts(needsWelcome: needsWelcome) { shortcut in
             #expect(shortcut == .standard)
             registrar.conflict = false
@@ -144,7 +144,7 @@ private final class TestRegistrar: ShortcutRegistrar {
         registrar.installStatus = OSStatus(paramErr)
         let store = ShortcutStore(defaults: defaults, registrar: registrar)
         defer { store.shutdown() }
-        let delegate = EnsoDelegate(shortcuts: store)
+        let delegate = EnsoDelegate(environment: AppEnvironment(defaults: defaults, shortcuts: store))
         delegate.startShortcuts(needsWelcome: true) { _ in
             registrar.installStatus = noErr
             return true

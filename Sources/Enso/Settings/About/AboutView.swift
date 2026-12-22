@@ -2,7 +2,9 @@ import Luminare
 import SwiftUI
 
 struct AboutView: View {
-    @ObservedObject private var updater = AppUpdater.shared
+    @ObservedObject var updater: AppUpdater
+    let library: ScriptLibrary
+    @EnvironmentObject private var preferences: Preferences
     @State private var isShowingChangelog = false
     @State private var failure: String?
 
@@ -57,7 +59,7 @@ struct AboutView: View {
         }
         .luminareFormSpacing(16)
         .luminareModal(isPresented: $isShowingChangelog) {
-            ChangelogView(isPresented: $isShowingChangelog)
+            ChangelogView(isPresented: $isShowingChangelog, preferences: preferences)
         }
         .luminareModalStyle(.sheet)
         .luminareModalPresentation(.windowCenter)
@@ -171,9 +173,9 @@ struct AboutView: View {
     }
 
     private func revealScripts() async {
-        let directory = ScriptLibrary.shared.directory
+        let directory = library.directory
         do {
-            try await ScriptLibrary.shared.prepareDirectory()
+            try await library.prepareDirectory()
             if !NSWorkspace.shared.open(directory) { failure = directory.path }
         } catch {
             failure = error.localizedDescription

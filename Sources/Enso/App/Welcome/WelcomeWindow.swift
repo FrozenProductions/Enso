@@ -12,6 +12,7 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
 
     let window: ScriptWindow
     let tour: WelcomeTour
+    private let shortcuts: ShortcutStore
     private let defaults: UserDefaults
     enum Exit { case close, wheel }
     private let onClose: (Exit) -> Void
@@ -22,21 +23,22 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
         !defaults.bool(forKey: completionKey)
     }
 
-    init(defaults: UserDefaults = .standard, store: ScriptStore? = nil,
-         onClose: @escaping (Exit) -> Void) {
-        self.defaults = defaults
+    init(environment: AppEnvironment, onClose: @escaping (Exit) -> Void) {
+        defaults = environment.defaults
+        shortcuts = environment.shortcuts
         self.onClose = onClose
-        tour = WelcomeTour(store: store)
+        tour = WelcomeTour(environment: environment)
         window = ScriptWindow(
             contentRect: NSRect(x: 0, y: 0, width: 540, height: 564),
             styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         super.init()
         window.hostsWelcome = true
+        window.preferences = environment.preferences
         tour.workspace.window = window
         tour.workspace.onCloseAfterSaving = { [weak tour] in tour?.completeSave() }
         window.host(WelcomeView(tour: tour) { [weak self] in
             self?.finish()
-        }, title: "Welcome to Enso")
+        }.environmentObject(shortcuts).environmentObject(environment.preferences), title: "Welcome to Enso")
         // Give WindowServer a hit target even where the glass is completely clear.
         window.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.01)
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
@@ -74,7 +76,6 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
             if event.type == .keyDown, !NSApp.isFullKeyboardAccessEnabled,
                tour.handleWheelKey(event.keyCode, flags: event.modifierFlags) { return nil }
             guard tour.step == .shortcut else { return event }
-            let shortcuts = ShortcutStore.shared
             guard !shortcuts.recording else { return event }
             tour.updateKeys(event, shortcut: shortcuts.current)
             return event
@@ -89,7 +90,7 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
 
     func windowDidResignKey(_ notification: Notification) {
         stopTrackingKeys()
-        ShortcutStore.shared.stopRecording()
+        shortcuts.stopRecording()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -100,7 +101,7 @@ final class WelcomeWindow: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         stopTrackingKeys()
-        ShortcutStore.shared.stopRecording()
+        shortcuts.stopRecording()
         tour.workspace.didClose()
         defaults.set(true, forKey: Self.completionKey)
         onClose(exit)
@@ -116,8 +117,8 @@ final class WelcomeTour {
 
     let workspace: ScriptWorkspace
 
-    init(store: ScriptStore? = nil) {
-        workspace = ScriptWorkspace(store: store)
+    init(environment: AppEnvironment) {
+        workspace = ScriptWorkspace(environment: environment)
     }
 
     private(set) var step = Step.shortcut
@@ -160,13 +161,12 @@ final class WelcomeTour {
     var hasSavedScript: Bool { step == .saved || (step == .editor && !workspace.canSave) }
 
     func handleWheelKey(_ code: UInt16, flags: NSEvent.ModifierFlags) -> Bool {
-        guard step == .home || step == .scripts,
-              flags.isDisjoint(with: [.command, .option, .control]) else { return false }
-        switch Int(code) {
-        case kVK_Tab:
+        guard step == .home || step == .scripts else { return false }
+        switch WheelKeyCommand.classify(code, flags: flags) {
+        case .step(let backward):
             hint = nil
-            navigation.stepFocus(backward: flags.contains(.shift))
-        case kVK_Return, kVK_Space, kVK_ANSI_KeypadEnter:
+            navigation.stepFocus(backward: backward)
+        case .activate:
             guard let option = navigation.visibleFocus else { return false }
             select(option)
         default: return false

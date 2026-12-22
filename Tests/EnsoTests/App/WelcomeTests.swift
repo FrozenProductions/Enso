@@ -9,7 +9,7 @@ import Testing
     try withTemporaryDefaults { defaults in
         #expect(WelcomeWindow.needsWelcome(in: defaults))
         var exit: WelcomeWindow.Exit?
-        let welcome = WelcomeWindow(defaults: defaults) { exit = $0 }
+        let welcome = WelcomeWindow(environment: AppEnvironment(defaults: defaults)) { exit = $0 }
         welcome.window.close()
         #expect(exit == .close)
         #expect(!WelcomeWindow.needsWelcome(in: defaults))
@@ -25,7 +25,7 @@ import Testing
         #expect(WelcomeWindow.needsWelcome(in: defaults))
 
         var exit: WelcomeWindow.Exit?
-        let welcome = WelcomeWindow(defaults: defaults) { exit = $0 }
+        let welcome = WelcomeWindow(environment: AppEnvironment(defaults: defaults)) { exit = $0 }
         welcome.finish()
         #expect(exit == .wheel)
         #expect(!WelcomeWindow.needsWelcome(in: defaults))
@@ -42,7 +42,7 @@ import Testing
     try await withTemporaryStore { store in
         try await withTemporaryDefaults { defaults in
             var exit: WelcomeWindow.Exit?
-            let welcome = WelcomeWindow(defaults: defaults, store: store) { exit = $0 }
+            let welcome = WelcomeWindow(environment: AppEnvironment(defaults: defaults, store: store)) { exit = $0 }
             let tour = welcome.tour
             welcome.window.layoutIfNeeded()
             tour.handleShortcut()
@@ -65,7 +65,7 @@ import Testing
             await tour.workspace.commitName(save: true)
             let file = try #require(store.list().first)
             #expect(try store.read(file.url) == draft)
-            if EditorPreferences.shared.options.closeAfterSaving {
+            if tour.workspace.preferences.options.closeAfterSaving {
                 try await waitUntil { tour.step == .saved }
             }
             #expect(exit == nil)

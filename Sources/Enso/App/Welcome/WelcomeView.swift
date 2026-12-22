@@ -4,8 +4,8 @@ import SwiftUI
 struct WelcomeView: View {
     let tour: WelcomeTour
     let finish: () -> Void
-    @ObservedObject private var shortcuts = ShortcutStore.shared
-    @ObservedObject private var preferences = Preferences.shared
+    @EnvironmentObject private var shortcuts: ShortcutStore
+    @EnvironmentObject private var preferences: Preferences
     @EnsoReduceMotion private var reduceMotion
     @Environment(\.colorScheme) private var scheme
     private let diameter: CGFloat = 278

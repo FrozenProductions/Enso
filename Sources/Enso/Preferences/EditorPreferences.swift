@@ -67,7 +67,6 @@ struct EditorOptions: Codable, Equatable {
 @MainActor
 @Observable
 final class EditorPreferences {
-    static let shared = EditorPreferences()
     private static let sliderDelay: Duration = .milliseconds(150)
     private let defaults: UserDefaults
     let findOptions: CurrentValueSubject<EditorSearchOptions, Never>

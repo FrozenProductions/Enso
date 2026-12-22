@@ -2,7 +2,7 @@ import Luminare
 import SwiftUI
 
 struct EditorSettingsView: View {
-    @Bindable private var preferences = EditorPreferences.shared
+    @Bindable var preferences: EditorPreferences
     @State private var fontFamilies: [String?] = [nil]
     @State private var preview: LuauTextView = {
         let editor = LuauTextView(frame: .zero)

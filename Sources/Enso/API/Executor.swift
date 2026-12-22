@@ -5,7 +5,6 @@ import Observation
 /// alone cannot establish which process is listening.
 @MainActor @Observable
 final class Executor {
-    static let shared = Executor()
     private(set) var port: UInt16?
     var isAttached: Bool { port != nil }
     private var isExecuting = false

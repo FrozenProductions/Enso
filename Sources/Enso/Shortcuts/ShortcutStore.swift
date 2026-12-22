@@ -5,7 +5,6 @@ import SwiftUI
 /// while recording a replacement.
 @MainActor
 final class ShortcutStore: ObservableObject {
-    static let shared = ShortcutStore()
     @Published private(set) var current: Shortcut = .standard
     @Published private(set) var recording = false
     @Published private(set) var message: String?

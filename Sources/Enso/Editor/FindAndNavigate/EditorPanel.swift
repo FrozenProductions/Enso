@@ -6,13 +6,14 @@ struct EditorPanel: View {
 
     let workspace: ScriptWorkspace
     let notchWidth: CGFloat
+    @EnvironmentObject private var general: Preferences
     @EnsoReduceMotion private var reduceMotion
 
     var body: some View {
         let search = workspace.search
         let isFinding = search.isVisible
         let isVisible = isFinding || workspace.goToLine.isVisible
-        let canAnimate = !reduceMotion && Preferences.shared.duration > 0
+        let canAnimate = !reduceMotion && general.duration > 0
         let noMatches = isFinding && !search.query.isEmpty && !search.canNavigate
         let invalidAttempts = workspace.goToLine.isVisible ? workspace.goToLine.invalidAttempts : 0
         let hasError = noMatches || invalidAttempts > 0
