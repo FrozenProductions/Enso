@@ -27,6 +27,11 @@ enum WheelMetrics {
 /// Shared layout and hit testing for the ring. Coordinates start at the top left,
 /// with angles increasing clockwise from the top.
 enum WheelGeometry {
+    /// AppKit window points start at the bottom left. Wheel offsets start at the center, with y down.
+    static func offset(fromWindowPoint point: CGPoint, in size: CGSize) -> CGPoint {
+        CGPoint(x: point.x - size.width / 2, y: size.height / 2 - point.y)
+    }
+
     static func point(center: CGPoint, angle: Double, radius: CGFloat) -> CGPoint {
         let radians = angle * .pi / 180
         return CGPoint(x: center.x + sin(radians) * radius, y: center.y - cos(radians) * radius)
@@ -47,7 +52,7 @@ enum WheelGeometry {
 }
 
 /// Replaced as a unit whenever navigation assigns a screen.
-final class WheelLayout {
+struct WheelLayout {
     let screen: WheelScreen
     let sectors: [WheelSlice]
     let controls: [WheelOption]
@@ -58,21 +63,12 @@ final class WheelLayout {
         controls = sectors.compactMap { screen.isEnabled($0.option) ? $0.option : nil }
     }
 
-    // AppKit and SwiftUI use different origins. Cache the raw hit relative to
-    // the center so drag targets can include disabled arrows without lighting them up.
-    private var lastHit: (offset: CGPoint, size: CGFloat, slice: WheelSlice?)?
-
+    /// Drag tracking also needs disabled arrows, which hover and clicks ignore.
     func slice(at offset: CGPoint, size: CGFloat, includeDisabled: Bool = false) -> WheelSlice? {
-        if lastHit?.offset != offset || lastHit?.size != size {
-            lastHit = (offset, size, hitTest(offset, size: size))
-        }
-        guard let slice = lastHit?.slice, includeDisabled || screen.isEnabled(slice.option) else { return nil }
-        return slice
-    }
-
-    private func hitTest(_ offset: CGPoint, size: CGFloat) -> WheelSlice? {
         guard WheelGeometry.contains(distance: hypot(offset.x, offset.y), size: size) else { return nil }
         let angle = atan2(offset.x, -offset.y) * 180 / .pi
-        return sectors.first { $0.contains(angle) }
+        guard let slice = sectors.first(where: { $0.contains(angle) }),
+              includeDisabled || screen.isEnabled(slice.option) else { return nil }
+        return slice
     }
 }

@@ -20,14 +20,19 @@ func wheelClickTargets(size: CGFloat) {
         .library(ScriptPage(files, page: 1)), .scriptActions(files[0], page: 0),
     ]
     let center = CGPoint(x: size / 2, y: size / 2)
+    let side = WheelMetrics.panelSide(for: size)
+    let panel = CGSize(width: side, height: side)
     for screen in screens {
         let layout = WheelLayout(screen)
         for slice in screen.sectors {
             let icon = WheelGeometry.iconCenter(angle: slice.center, size: size)
             let offset = CGPoint(x: icon.x - center.x, y: icon.y - center.y)
+            let windowPoint = CGPoint(x: icon.x + WheelMetrics.panelInset, y: side - WheelMetrics.panelInset - icon.y)
+            let pointer = WheelGeometry.offset(fromWindowPoint: windowPoint, in: panel)
             let expected = screen.isEnabled(slice.option) ? slice.option : nil
             #expect(layout.slice(at: offset, size: size)?.option == expected)
-            #expect(layout.slice(at: offset, size: size, includeDisabled: true)?.option == slice.option)
+            #expect(layout.slice(at: pointer, size: size, includeDisabled: true)?.option == slice.option)
+            #expect(layout.slice(at: pointer, size: size)?.option == expected)
         }
     }
     let main = WheelLayout(.main)

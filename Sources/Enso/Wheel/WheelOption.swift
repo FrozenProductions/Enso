@@ -22,13 +22,13 @@ struct ScriptPage: Hashable {
 
     var sectors: [WheelSlice] {
         let left: WheelOption = index == 0 ? .back : .previous
-        let navigationWidth = Self.navigationWidth
-        let rightArrow = WheelSlice(.next, center: 90, width: navigationWidth)
+        let arcWidth = 180 - Self.navigationWidth
+        let rightArrow = WheelSlice(.next, center: 90, width: Self.navigationWidth)
         let leftArrow = Self.leftNavigation(left)
         if files.count < 2 {
             let action = files.first.map(WheelOption.file) ?? .createScript
             return [
-                WheelSlice(action, center: 0, width: 180 - navigationWidth),
+                WheelSlice(action, center: 0, width: arcWidth),
                 rightArrow, leftArrow,
             ]
         }
@@ -36,7 +36,7 @@ struct ScriptPage: Hashable {
         // Divide each arc independently so an odd number of files leaves no gaps.
         let split = (files.count + 1) / 2
         func arc(_ group: ArraySlice<ScriptFile>, around midpoint: Double) -> [WheelSlice] {
-            let width = (180 - navigationWidth) / Double(group.count)
+            let width = arcWidth / Double(group.count)
             return group.enumerated().map { index, file in
                 let offset = Double(index) - Double(group.count - 1) / 2
                 return WheelSlice(.file(file), center: midpoint + offset * width, width: width)

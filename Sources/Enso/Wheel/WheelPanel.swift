@@ -259,11 +259,6 @@ final class WheelPanel: NSPanel {
         }
     }
 
-    private func option(at location: CGPoint) -> WheelOption? {
-        let offset = CGPoint(x: location.x - frame.width / 2, y: frame.height / 2 - location.y)
-        return navigation.layout.slice(at: offset, size: ringFrame.width)?.option
-    }
-
     private func endDrag(commit: Bool) {
         pageTurn?.cancel()
         pageTurn = nil
@@ -273,9 +268,8 @@ final class WheelPanel: NSPanel {
         }
     }
 
-    private func drag(_ file: ScriptFile, at location: CGPoint) {
+    private func drag(_ file: ScriptFile, at pointer: CGPoint) {
         let previous = navigation.reorder?.arrow
-        let pointer = CGPoint(x: location.x - frame.width / 2, y: frame.height / 2 - location.y)
         let target = navigation.layout.slice(at: pointer, size: ringFrame.width, includeDisabled: true)?.option
         navigation.dragScript(file, to: target, at: pointer)
         guard previous != navigation.reorder?.arrow else { return }
@@ -291,33 +285,35 @@ final class WheelPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         guard !isDismissing else { return }
+        var offset: CGPoint { WheelGeometry.offset(fromWindowPoint: event.locationInWindow, in: frame.size) }
         switch event.type {
         case .leftMouseDown:
             guard !isMorphing, !isPinned else { return }
             navigation.showsFocus = false
             isClicking = true
-            pressedOption = option(at: event.locationInWindow)
+            pressedOption = navigation.layout.slice(at: offset, size: ringFrame.width)?.option
         case .leftMouseDragged:
             guard isClicking, case .file(let file) = pressedOption,
                   navigation.reorder != nil || event.modifierFlags.contains(.command) else { return }
-            drag(file, at: event.locationInWindow)
+            drag(file, at: offset)
         case .leftMouseUp:
             guard isClicking else { return }
             isClicking = false
+            let pointer = offset
             if let file = navigation.reorder?.file {
                 pressedOption = nil
-                drag(file, at: event.locationInWindow)
+                drag(file, at: pointer)
                 endDrag(commit: navigation.reorder?.canDrop == true)
                 return
             }
-            let hit = option(at: event.locationInWindow)
+            let hit = navigation.layout.slice(at: pointer, size: ringFrame.width)?.option
             let selected = hit == pressedOption ? hit : nil
             pressedOption = nil
-            if let selected { activate(selected, showingFocus: false) }
-            let point = event.locationInWindow
-            let distance = hypot(point.x - frame.width / 2, point.y - frame.height / 2)
-            let outsideRing = !WheelGeometry.contains(distance: distance, size: ringFrame.width)
-            if selected == nil && outsideRing { dismiss() }
+            if let selected {
+                activate(selected, showingFocus: false)
+            } else if !WheelGeometry.contains(distance: hypot(pointer.x, pointer.y), size: ringFrame.width) {
+                dismiss()
+            }
         case .keyDown where !isPinned && !isMorphing:
             if navigation.reorder != nil {
                 if event.keyCode == 53 { cancelOperation(nil) }

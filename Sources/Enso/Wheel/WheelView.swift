@@ -242,7 +242,6 @@ struct WheelView: View {
 
     private func notifySectorCross(from previous: CGPoint?, to next: CGPoint) {
         guard let onSectorCross, navigation.isPresented, let previous else { return }
-        // Read the previous hit before advancing the cache. A new screen starts with an empty cache.
         let layout = navigation.layout
         let prior = layout.slice(at: previous, size: diameter)
         let current = layout.slice(at: next, size: diameter)
