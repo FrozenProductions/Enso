@@ -38,6 +38,12 @@ AppKit focus and delayed search updates share the main run loop. Keep the suite 
 swift test --filter customOrderSurvivesEditsAndRename
 ```
 
+To check Carbon event routing in a logged-in macOS session, run the opt-in test below. It sends synthetic press and release events to the test application without registering a global shortcut.
+
+```sh
+ENSO_TEST_CARBON=1 swift test --no-parallel --filter carbonRoutesHotKeyEventsToTheirOwner
+```
+
 ### Writing tests
 
 Use Swift Testing with `@testable import Enso`. Follow the [source map](architecture.md#source-map) to the closest existing test. Use `@MainActor` when exercising AppKit or main-actor state.

@@ -9,30 +9,30 @@ final class ShortcutStore: ObservableObject {
     @Published private(set) var current: Shortcut = .standard
     @Published private(set) var recording = false
     @Published private(set) var message: String?
-    private var handler: EventHandlerRef?
-    private var onShortcut: ((Bool) -> Void)?
-    private var reference: EventHotKeyRef?
-    private var monitor: Any?
     static let storageKey = "orbitShortcut"
+    private let defaults: UserDefaults
+    private let registrar: any ShortcutRegistrar
+    private(set) var hasHandler = false
+    private var onShortcut: ((Bool) -> Void)?
+    private var unregister: (() -> Void)?
+    private var removeMonitor: (() -> Void)?
 
-    func installHandler(_ onShortcut: @escaping (Bool) -> Void) -> OSStatus {
-        self.onShortcut = onShortcut
-        var events = [kEventHotKeyPressed, kEventHotKeyReleased].map {
-            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
-        }
-        return InstallEventHandler(
-            GetApplicationEventTarget(),
-            { _, event, _ in
-                let pressed = GetEventKind(event) == kEventHotKeyPressed
-                DispatchQueue.main.async {
-                    ShortcutStore.shared.onShortcut?(pressed)
-                }
-                return noErr
-            }, events.count, &events, nil, &handler)
+    init(defaults: UserDefaults = .standard, registrar: any ShortcutRegistrar = CarbonShortcutRegistrar()) {
+        self.defaults = defaults
+        self.registrar = registrar
     }
 
-    func start() {
-        if let data = UserDefaults.standard.data(forKey: Self.storageKey) {
+    isolated deinit {
+        removeMonitor?()
+        unregister?()
+        if hasHandler { registrar.removeHandler() }
+    }
+
+    func start(_ onShortcut: @escaping (Bool) -> Void) {
+        self.onShortcut = onShortcut
+        guard unregister == nil else { return }
+        current = .standard
+        if let data = defaults.data(forKey: Self.storageKey) {
             do {
                 current = try JSONDecoder().decode(Shortcut.self, from: data)
             } catch {
@@ -46,27 +46,30 @@ final class ShortcutStore: ObservableObject {
     /// leaves the previous binding active and sets `message` for the recorder.
     func apply(_ shortcut: Shortcut) {
         stopRecording()
-        if reference != nil, current.code == shortcut.code, current.modifiers == shortcut.modifiers {
+        // Retry a failed handler installation before claiming a key we cannot receive.
+        if !hasHandler {
+            let status = registrar.installHandler { [weak self] pressed in self?.onShortcut?(pressed) }
+            guard status == noErr else {
+                message = "Couldn’t listen for shortcuts (\(status))."
+                return
+            }
+            hasHandler = true
+        }
+        if unregister != nil, current.code == shortcut.code, current.modifiers == shortcut.modifiers {
             message = nil
             return
         }
         // Register the replacement first so an unavailable shortcut leaves the working one active.
-        var candidate: EventHotKeyRef?
-        let id = EventHotKeyID(signature: 0x4F52_4254, id: 1)
-        guard
-            RegisterEventHotKey(
-                shortcut.code, shortcut.modifiers, id,
-                GetApplicationEventTarget(), 0, &candidate) == noErr
-        else {
+        guard let candidate = registrar.register(shortcut) else {
             message = "Shortcut unavailable. Try another."
             return
         }
-        if let reference { UnregisterEventHotKey(reference) }
-        reference = candidate
+        unregister?()
+        unregister = candidate
         current = shortcut
         message = nil
         do {
-            UserDefaults.standard.set(try JSONEncoder().encode(shortcut), forKey: Self.storageKey)
+            defaults.set(try JSONEncoder().encode(shortcut), forKey: Self.storageKey)
         } catch {
             message = "Couldn’t save the shortcut. " + error.localizedDescription
         }
@@ -78,8 +81,7 @@ final class ShortcutStore: ObservableObject {
             return
         }
         message = nil
-        recording = true
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+        removeMonitor = registrar.monitorKeyDown { [weak self] event in
             if event.keyCode == kVK_Escape {
                 self?.stopRecording()
             } else if let shortcut = Shortcut.capture(event) {
@@ -87,23 +89,24 @@ final class ShortcutStore: ObservableObject {
             } else {
                 self?.message = "Use ⌘, ⌥ or ⌃ with a key."
             }
-            return nil
         }
+        recording = removeMonitor != nil
+        if !recording { message = "Couldn’t start recording the shortcut." }
     }
 
     func stopRecording() {
         if recording { message = nil }
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
+        removeMonitor?()
+        removeMonitor = nil
         recording = false
     }
 
     func shutdown() {
         stopRecording()
-        if let reference { UnregisterEventHotKey(reference) }
-        reference = nil
-        if let handler { RemoveEventHandler(handler) }
-        handler = nil
+        unregister?()
+        unregister = nil
+        if hasHandler { registrar.removeHandler() }
+        hasHandler = false
         onShortcut = nil
     }
 }

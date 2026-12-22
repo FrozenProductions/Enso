@@ -11,18 +11,21 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
     private var welcome: WelcomeWindow?
     private var activation = ShortcutActivation()
 
+    private let shortcuts: ShortcutStore
+
+    init(shortcuts: ShortcutStore = .shared) {
+        self.shortcuts = shortcuts
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         LegacyPreferences.migrate()
         NSApp.appearance = Preferences.shared.theme.appearance
         NSApp.setActivationPolicy(.accessory)
         AppUpdater.shared.start()
-        let status = ShortcutStore.shared.installHandler { [weak self] pressed in
-            self?.handleShortcut(pressed: pressed)
-        }
-        Task { await finishLaunch(handlerStatus: status) }
+        Task { await finishLaunch() }
     }
 
-    private func finishLaunch(handlerStatus: OSStatus) async {
+    private func finishLaunch() async {
         if CommandLine.arguments.contains("--replace-running"),
             let identifier = Bundle.main.bundleIdentifier
         {
@@ -36,28 +39,30 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
             }
         }
 
-        let shortcuts = ShortcutStore.shared
         var needsWelcome = WelcomeWindow.needsWelcome()
         #if DEBUG
         if CommandLine.arguments.contains("--force-onboarding") { needsWelcome = true }
         #endif
-        shortcuts.start()
-        // The welcome recorder shows registration conflicts inline.
-        if handlerStatus != noErr || (!needsWelcome && shortcuts.message != nil) {
+        startShortcuts(needsWelcome: needsWelcome) { shortcut in
             let alert = NSAlert()
-            alert.messageText = "Enso couldn’t register " + shortcuts.current.label
+            alert.messageText = "Enso couldn’t register " + shortcut.label
             alert.informativeText = "Quit any older copy of Enso and retry, or choose another shortcut in Settings."
             alert.addButton(withTitle: "Retry")
             alert.addButton(withTitle: "Continue")
-            if alert.runModal() == .alertFirstButtonReturn {
-                shortcuts.apply(shortcuts.current)
-            }
+            return alert.runModal() == .alertFirstButtonReturn
         }
         if needsWelcome {
             showWelcome(nil)
             return
         }
         if !Preferences.shared.startHidden, !panel.isVisible { show() }
+    }
+
+    func startShortcuts(needsWelcome: Bool, shouldRetry: (Shortcut) -> Bool) {
+        shortcuts.start { [weak self] pressed in self?.handleShortcut(pressed: pressed) }
+        // The welcome recorder shows key conflicts inline, but cannot repair a missing handler.
+        guard !shortcuts.hasHandler || (!needsWelcome && shortcuts.message != nil) else { return }
+        if shouldRetry(shortcuts.current) { shortcuts.apply(shortcuts.current) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -89,7 +94,7 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         EditorPreferences.shared.flush()
-        ShortcutStore.shared.shutdown()
+        shortcuts.shutdown()
     }
 
     private func show() {
@@ -240,7 +245,6 @@ final class EnsoDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleShortcut(pressed: Bool) {
-        let shortcuts = ShortcutStore.shared
         let blocked = panel.blocksShortcut || NSApp.modalWindow != nil
         switch activation.handle(pressed: pressed, recording: shortcuts.recording, blocked: blocked) {
         case .toggle:
