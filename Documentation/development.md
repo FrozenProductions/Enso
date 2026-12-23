@@ -2,7 +2,7 @@
 
 # Local development
 
-Use Xcode or Command Line Tools with Swift 6.2 or newer, the macOS 26 SDK or newer, Git, and Make. The app’s deployment target is macOS 14. The [Settings UI](../Sources/Enso/Settings/SettingsView.swift) references macOS 26 APIs behind availability checks. [Package.swift](../Package.swift) declares tools version 6.0, but the pinned SwiftUI Introspect dependency needs 6.2. The first build downloads dependencies.
+Use Xcode 26 or newer with Swift 6.2 or newer, the macOS 26 SDK or newer, Git, and Make. The app’s deployment target is macOS 14. The [Settings UI](../Sources/Enso/Settings/SettingsView.swift) references macOS 26 APIs behind availability checks. [Package.swift](../Package.swift) declares tools version 6.0, but the pinned SwiftUI Introspect dependency needs 6.2. The first build downloads dependencies.
 
 ```sh
 swift --version
@@ -11,7 +11,7 @@ cd Enso
 make build
 ```
 
-[Makefile](../Makefile) builds a release executable, assembles `Enso.app` in the repository root, and ad hoc signs it. The bundle includes the [Info.plist](../Resources/Info.plist), generated icon, Sparkle framework, and dependency licenses. Use the bundle to test app identity, icons, menus, and updates.
+[Makefile](../Makefile) builds a release executable, assembles `Enso.app` in the repository root, and ad hoc signs it. The bundle includes the [Info.plist](../Resources/Info.plist), the icon compiled from [AppIcon.icon](../Resources/Icons/AppIcon.icon) by `actool`, Sparkle framework, and dependency licenses. Use the bundle to test app identity, icons, menus, and updates.
 
 > Save any open work before running a local copy. `make run` passes `--replace-running`, which asks existing Enso and legacy Orbit instances to quit. Local bundles share the installed app’s preferences and script directory. Use disposable scripts for manual checks.
 
